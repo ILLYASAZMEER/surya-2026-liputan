@@ -187,6 +187,17 @@ select,input[type=text],input[type=tel],input:not([type]){min-height:44px;font-s
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
 .pc{border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card);display:flex;flex-direction:column;gap:8px}
 .pc .who{display:flex;gap:14px;align-items:center}
+.avup{position:relative;cursor:pointer;flex:none;border-radius:50%}
+.avup span{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:13px}
+.avup:hover .av,.avup:focus-within .av{outline:3px solid var(--d4);outline-offset:2px}
+.avup.sm span{width:20px;height:20px;font-size:10px;right:-4px;bottom:-4px}
+.nmw{display:flex;gap:10px;align-items:center}.nmw>div{min-width:0}
+.blist{display:grid;gap:8px;max-height:56vh;overflow:auto}
+.brow{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:6px}
+.brow img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}
+.brow>div{display:grid;gap:4px;min-width:0;flex:1}.brow small{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow em{font-size:12.5px;color:#b3261e;font-style:normal}
+.kcrew img{width:18px;height:18px;border-radius:50%;object-fit:cover}
 .pc h3{margin:0;font-size:17px;line-height:1.25}
 .role{font-size:13px;font-weight:600;color:var(--mar)}
 .pc .tel{font-variant-numeric:tabular-nums;font-size:15px;margin:0}
@@ -454,7 +465,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
      <h2>Petugas liputan</h2>
      <p>Senarai pasukan Coverage yang bertugas sepanjang SURYA 2026. Tekan "Lihat tugasan" untuk menapis jadual mengikut petugas.</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="adminBtn" type="button">Mod admin</button><button class="pri" id="addP" type="button" hidden>Tambah petugas</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="adminBtn" type="button">Mod admin</button><button class="pri" id="addP" type="button" hidden>Tambah petugas</button><button class="btn" id="bulkP" type="button" hidden>Muat naik gambar petugas</button><input type="file" id="bulkIn" accept="image/*" multiple hidden></div>
    </div>
    <div class="notice" id="pNotice"></div>
    <div class="dsec" id="pAvail" style="margin-top:8px"></div>
@@ -516,9 +527,18 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <div class="dacts"><button type="button" class="ghost danger sp-l" id="fPdel" hidden>Padam</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPsave">Simpan</button></div>
 </form></dialog>
 
+<dialog id="dB"><form id="fB">
+ <h2>Muat naik gambar petugas</h2>
+ <p class="note">Nama fail dipadankan dengan nama petugas secara automatik (contoh: <i>Shahfian.jpg</i>). Semak dan betulkan sebelum simpan. Gambar dipotong segi empat dan dikecilkan.</p>
+ <div class="blist" id="fBlist"></div>
+ <p class="err" id="fBerr"></p>
+ <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fBsave">Simpan semua</button></div>
+</form></dialog>
+
 <dialog id="dA"><form id="fA">
  <h2>Tetapkan petugas</h2>
  <p class="note" id="fAwhat"></p>
+ <p class="note">Boleh pilih lebih daripada seorang petugas. <b id="fAcnt"></b></p>
  <div class="plist" id="fAlist"></div>
  <label class="chk"><input type="checkbox" id="fAall"><span id="fAallL"></span></label>
  <p class="err" id="fAerr"></p>
@@ -740,7 +760,7 @@ function card(e) {
 ${meta ? `<p class="meta">${meta}</p>` : ''}
 ${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}
 ${e.m.length ? `<ul class="ms">${e.m.map(x => `<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b>${x[2] ? `<i>${esc(x[2])}</i>` : ''}</li>`).join('')}</ul>` : ''}
-<div class="ft"><div class="crew">${crew.length ? crew.map(p => `<span class="chip">${av(P[p], 24)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button>` : ''}</div>
+<div class="ft"><div class="crew">${crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button>` : ''}</div>
 <button class="ckb" type="button" data-act="ck" aria-expanded="${isOpen}" aria-label="Status liputan"><span class="st dr${it.drive ? ' on' : ''}">Drive</span>${it.tiada_publisiti ? '<span class="st na">Tiada publisiti</span>' : `<span class="st pb${it.publisiti ? ' on' : ''}">Publisiti</span>`}${hasNote ? '<span class="nt">+ Nota</span>' : ''}</button></div>
 ${isOpen ? ckHtml(e, it, nota) : ''}
 </article>`;
@@ -847,7 +867,8 @@ function crewTable(ids) {
       return isAdmin ? `<td class="avs-${v || 'x'}"><select data-avp="${esc(id)}" data-d="${d}" data-keep="a-${esc(id)}-${d}" aria-label="${esc(p.nama)} ${DAYS[d].h} ${d} Dis">${opt(v)}</select>${sub}</td>` : `<td class="avs-${v || 'x'}">${AVS[v]}${sub}</td>`;
     }).join('');
     const inp = (f, ph, max) => isAdmin ? `<input data-pf="${f}" data-p="${esc(id)}" data-keep="${f}-${esc(id)}" value="${esc(p[f] || '')}" maxlength="${max}" placeholder="${ph}" aria-label="${f} ${esc(p.nama)}">` : (p[f] ? esc(p[f]) : '<span style="color:var(--mut)">—</span>');
-    return `<tr><td class="no">${i + 1}</td><td class="nm"><b>${esc(p.nama || 'Petugas')}</b><small>${unitLine(p) || '&nbsp;'}</small>${isAdmin ? `<button class="lnk" type="button" data-act="editp" data-p="${esc(id)}">Sunting</button>` : ''}</td><td class="tf">${inp('telefon', '01x-xxx xxxx', 20)}</td><td class="tf">${inp('kamera', 'cth. Sony A7 IV + 24-70mm', 120)}</td>${cells}</tr>`;
+    const face = isAdmin ? `<label class="avup sm" title="Tukar gambar ${esc(p.nama || '')}">${av(p, 40)}<span aria-hidden="true">📷</span><input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>` : av(p, 40);
+    return `<tr><td class="no">${i + 1}</td><td class="nm"><div class="nmw">${face}<div><b>${esc(p.nama || 'Petugas')}</b><small>${unitLine(p) || '&nbsp;'}</small>${isAdmin ? `<button class="lnk" type="button" data-act="editp" data-p="${esc(id)}">Sunting</button>` : ''}</div></div></td><td class="tf">${inp('telefon', '01x-xxx xxxx', 20)}</td><td class="tf">${inp('kamera', 'cth. Sony A7 IV + 24-70mm', 120)}</td>${cells}</tr>`;
   }).join('');
   return `<h3>Senarai petugas: telefon, kamera &amp; ketersediaan</h3><p>${isAdmin ? 'Isi terus dalam jadual ini — setiap perubahan disimpan sendiri ke Google Sheet. Ketersediaan: Ada = sepanjang hari, Pagi = sebelum 1 ptg, Ptg/mlm = 1 ptg ke atas.' : 'Ketersediaan setiap petugas dan bilangan slot yang sudah ditetapkan setiap hari. Admin boleh mengemas kini dalam mod admin.'} <span id="ptSaved" class="saved">${esc(ptSavedText)}</span></p><div class="scroll"><table class="avtab ptab"><thead><tr><th>#</th><th>Petugas</th><th>Telefon</th><th>Kamera</th>${days.map(d => `<th>${DAYS[d].s} ${d} Dis</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -856,7 +877,7 @@ function renderCrew() {
   const ids = sortedP();
   let h = ids.map(id => {
     const p = P[id], n = EV.filter(e => crewOf(e.id).includes(id)).length, wa = waLink(p.telefon);
-    return `<div class="pc"><div class="who">${av(p, 64)}<div><h3>${esc(p.nama || 'Petugas')}</h3><div class="role">${unitLine(p)}</div></div></div>
+    return `<div class="pc"><div class="who">${isAdmin ? `<label class="avup" title="Tukar gambar ${esc(p.nama || '')}">${av(p, 64)}<span aria-hidden="true">📷</span><input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>` : av(p, 64)}<div><h3>${esc(p.nama || 'Petugas')}</h3><div class="role">${unitLine(p)}</div></div></div>
 <p class="tel">${p.telefon ? esc(p.telefon) : '<span style="color:var(--mut)">Tiada no. telefon</span>'}</p>
 <p class="cam">Kamera: ${p.kamera ? `<b>${esc(p.kamera)}</b>` : '<span style="color:var(--mut)">belum diisi</span>'}</p>
 ${ARR.some(a => crewOf(a.id).includes(id)) ? `<p class="cam">Liputan ketibaan: <b>${ARR.filter(a => crewOf(a.id).includes(id)).length}</b> · <a href="#ketibaan" data-acrew="${esc(id)}">lihat</a></p>` : ''}
@@ -869,7 +890,7 @@ ${ARR.some(a => crewOf(a.id).includes(id)) ? `<p class="cam">Liputan ketibaan: <
     $('#pgrid').innerHTML = h;
     $('#pAvail').innerHTML = ids.length ? crewTable(ids) : '';
   });
-  $('#addP').hidden = !isAdmin;
+  $('#addP').hidden = !isAdmin; $('#bulkP').hidden = !isAdmin || !ids.length;
   $('#adminBtn').textContent = isAdmin ? 'Mod admin: aktif' : 'Mod admin';
   $('#pNotice').textContent = dbState === 'wait' ? 'Memuatkan senarai petugas…' : dbState === 'err' ? 'Tidak dapat menghubungi pangkalan data. Senarai petugas akan muncul sebaik sambungan pulih.' : '';
 }
@@ -1062,6 +1083,7 @@ function openA(eid) {
   $('#fAallL').textContent = e.arr ? '' : `Guna untuk semua ${same.length} slot ${SP[e.s]} pada ${DAYS[e.d].h} ${e.d} Dis`;
   $('#fAall').closest('label').hidden = same.length < 2 || !ids.length;
   $('#fAerr').textContent = ''; $('#fAsave').disabled = !ids.length;
+  aCountSel();
   $('#dA').showModal();
 }
 async function saveA(ev) {
@@ -1236,7 +1258,7 @@ function renderArr() {
 <div class="ak"><b>${esc(a.k)}</b>${a.f ? `<span class="fl" title="No. penerbangan">${esc(a.f)}</span>` : ''}<span class="px">${a.pax} peserta</span>${a === nextA ? '<span class="nx">Seterusnya</span>' : ''}</div>
 <div class="as">${a.s.map(s => `<span class="sp" style="--sc:${SC[s]}">${esc(SP[s])}</span>`).join('')}</div>
 ${a.n ? `<p class="warn">${esc(a.n)}</p>` : ''}
-<div class="aft"><div class="crew">${na ? '<span class="nab">Tiada liputan</span>' : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 24)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `${na ? '' : '<button class="lnk" type="button" data-act="aassign">Tetapkan petugas</button>'}<button class="lnk nob${na ? ' on' : ''}" type="button" data-act="anone" aria-pressed="${na}">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button>` : ''}</div></div></div></div>`;
+<div class="aft"><div class="crew">${na ? '<span class="nab">Tiada liputan</span>' : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `${na ? '' : '<button class="lnk" type="button" data-act="aassign">Tetapkan petugas</button>'}<button class="lnk nob${na ? ' on' : ''}" type="button" data-act="anone" aria-pressed="${na}">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button>` : ''}</div></div></div></div>`;
   });
   if (d0) out += '</div>';
   $('#aList').innerHTML = out || '<p class="note">Tiada ketibaan.</p>';
@@ -1327,7 +1349,7 @@ function kItems() {
   });
   return out.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.a - y.a || (x.kind === 'arr' ? -1 : 1));
 }
-const kCrewHtml = it => it.na ? '<span class="kna">Tiada liputan</span>' : it.crew.length ? `<span class="kcrew">${it.crew.slice(0, 3).map(p => `<i title="${esc(P[p].nama || '')}">${esc(initials(P[p].nama))}</i>`).join('')}${it.crew.length > 3 ? `<i>+${it.crew.length - 3}</i>` : ''}</span>` : '';
+const kCrewHtml = it => it.na ? '<span class="kna">Tiada liputan</span>' : it.crew.length ? `<span class="kcrew">${it.crew.slice(0, 4).map(p => okFoto(P[p].foto) ? `<img src="${P[p].foto}" alt="" title="${esc(P[p].nama || '')}">` : `<i title="${esc(P[p].nama || '')}">${esc(initials(P[p].nama))}</i>`).join('')}${it.crew.length > 4 ? `<i>+${it.crew.length - 4}</i>` : ''}</span>` : '';
 const kColor = it => it.kind === 'arr' ? '#5b6b7a' : SC[it.s];
 function kItem(it, style, tiny) {
   return `<button type="button" class="ki ${it.kind === 'arr' ? 'ki-arr' : 'ki-ev'}${it.prep ? ' prep' : ''}${it.fin ? ' fin' : ''}${it.na ? ' na' : ''}${tiny ? ' tiny' : ''}" data-kid="${esc(it.id)}" data-kk="${it.kind}" style="--sc:${kColor(it)}${style || ''}" title="${esc((it.kind === 'arr' ? 'Ketibaan ' : SP[it.s] + ' ') + it.t + (it.t1 ? '–' + it.t1 : '') + ' · ' + it.title + ' · ' + it.sub)}">
@@ -1412,6 +1434,63 @@ $('#v-kalendar').addEventListener('click', ev => {
 });
 ['kArr', 'kEv', 'kPrep'].forEach(idn => $('#' + idn).addEventListener('change', ev => { kal[{kArr: 'arr', kEv: 'ev', kPrep: 'prep'}[idn]] = ev.target.checked; kSave(); renderKal(); }));
 $('#kCrew').addEventListener('change', ev => { kal.crew = ev.target.value; kSave(); renderKal(); });
+/* ---------- gambar petugas ---------- */
+function aCountSel() { const n = document.querySelectorAll('#fAlist input:checked').length; $('#fAcnt').textContent = n ? `${n} petugas dipilih` : 'Tiada petugas dipilih'; }
+$('#fAlist').addEventListener('change', aCountSel);
+const pBody = (pid, foto) => { const p = P[pid]; return {id: pid, nama: p.nama || '', telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), avail: p.avail || '', foto, keepFoto: !foto}; };
+document.addEventListener('change', async ev => {
+  const inp = ev.target.closest('input[data-photo]'); if (!inp || !isAdmin) return;
+  const pid = inp.dataset.photo, f = inp.files && inp.files[0]; if (!f || !P[pid]) return;
+  try {
+    const foto = await shrink(f);
+    if (!foto) { toast('Gambar tidak dapat diproses. Cuba gambar lain.'); return; }
+    pPending++;
+    await api({a: 'savePetugas', pin, p: pBody(pid, foto)});
+    pPending--; P[pid] = Object.assign({}, P[pid], {foto}); renderAll(); toast('Gambar ' + (P[pid].nama || 'petugas') + ' disimpan');
+    prev = ''; pull();
+  } catch (err) { pPending = Math.max(0, pPending - 1); toast(err && err.code ? failMsg(err) : 'Gambar tidak dapat dibaca. Cuba format JPG atau PNG.'); }
+});
+const NM_SKIP = new Set(['bin', 'binti', 'bt', 'b', 'ts', 'tc', 'ir', 'dr', 'hj', 'haji', 'hajah', 'mohd', 'muhammad', 'mohamad', 'mohammad', 'muhamad', 'abdul', 'ak', 'anak', 'sr', 'jkr', 'img', 'dsc', 'photo', 'gambar', 'foto', 'pic', 'jpg', 'jpeg', 'png', 'heic', 'webp']);
+const nmTok = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z]+/g, ' ').split(' ').filter(w => w.length >= 3 && !NM_SKIP.has(w));
+function matchFile(name) {
+  const ft = nmTok(name.replace(/\.[^.]+$/, '')); if (!ft.length) return '';
+  let best = '', bs = 0, tie = false;
+  Object.keys(P).forEach(id => { const pt = nmTok(P[id].nama), sc = ft.filter(w => pt.includes(w)).length;
+    if (sc > bs) { best = id; bs = sc; tie = false; } else if (sc && sc === bs) tie = true; });
+  return bs && !tie ? best : '';
+}
+let bulkFiles = [];
+$('#bulkP').addEventListener('click', () => $('#bulkIn').click());
+$('#bulkIn').addEventListener('change', ev => {
+  bulkFiles = [...ev.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)).slice(0, 60);
+  ev.target.value = '';
+  if (!bulkFiles.length) return;
+  const ids = sortedP(), opts = sel => '<option value="">— tidak digunakan —</option>' + ids.map(id => `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(P[id].nama || 'Petugas')}</option>`).join('');
+  $('#fBlist').innerHTML = bulkFiles.map((f, i) => { const m = matchFile(f.name);
+    return `<div class="brow"><img src="${URL.createObjectURL(f)}" alt=""><div><small>${esc(f.name)}</small><select data-bi="${i}" aria-label="Petugas untuk ${esc(f.name)}">${opts(m)}</select>${m ? '' : '<em>Tiada padanan nama — pilih sendiri</em>'}</div></div>`; }).join('');
+  $('#fBerr').textContent = ''; $('#fBsave').disabled = false; $('#fBsave').textContent = 'Simpan semua';
+  $('#dB').showModal();
+});
+$('#fB').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const pick = [...document.querySelectorAll('#fBlist select')].map(s2 => ({f: bulkFiles[+s2.dataset.bi], pid: s2.value})).filter(x => x.pid && P[x.pid]);
+  const dup = pick.map(x => x.pid).filter((x, i, a) => a.indexOf(x) !== i);
+  if (!pick.length) { $('#fBerr').textContent = 'Tiada gambar dipadankan dengan petugas.'; return; }
+  if (dup.length) { $('#fBerr').textContent = 'Seorang petugas dipilih untuk lebih daripada satu gambar: ' + [...new Set(dup)].map(id => P[id].nama).join(', '); return; }
+  $('#fBsave').disabled = true; $('#fBsave').textContent = 'Memproses gambar…';
+  try {
+    const list = [];
+    for (const x of pick) { const foto = await shrink(x.f); if (foto) list.push(pBody(x.pid, foto)); }
+    if (!list.length) throw new Error('Gambar tidak dapat diproses.');
+    $('#fBsave').textContent = 'Menyimpan…'; pPending++;
+    await api({a: 'bulkPetugas', pin, list});
+    pPending--;
+    list.forEach(b => { P[b.id] = Object.assign({}, P[b.id], {foto: b.foto}); });
+    $('#dB').close(); renderAll(); toast(`${list.length} gambar petugas disimpan`);
+    prev = ''; pull();
+  } catch (err) { pPending = Math.max(0, pPending - 1); $('#fBerr').textContent = err && err.code ? failMsg(err) : (err.message || 'Gagal menyimpan.'); }
+  $('#fBsave').disabled = false; $('#fBsave').textContent = 'Simpan semua';
+});
 window.addEventListener('hashchange', showView);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
