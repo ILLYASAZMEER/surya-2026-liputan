@@ -364,7 +364,11 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .ptab th{position:sticky;top:0;background:var(--bg)}
 .saved{color:var(--ok);font-weight:600}
 .pc .cam{margin:0;font-size:14px}
-.btn.inst{margin-top:12px;min-height:44px}
+.btn.inst{min-height:44px}
+.hdacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+a.btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit}
+a.btn.ext span{color:var(--mut);font-size:.9em}
+.srcl{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:2px}
 #instHow ol{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.5}
 .offl{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#b26a00;color:#fff;font-size:12px;font-weight:700;vertical-align:2px}
 dialog::backdrop{background:rgb(20 8 10/.55)}
@@ -437,7 +441,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
    <h1>Jadual Liputan SURYA 2026</h1>
    <p class="sub">10 sukan dan 2 majlis rasmi · 1–5 Disember 2026 · Kuching &amp; Kota Samarahan</p>
    <div class="now" id="now" aria-live="polite"></div>
-   <button class="btn inst" id="instBtn" type="button" hidden>📲 Pasang sebagai app</button>
+   <div class="hdacts"><a class="btn ext" href="https://surya26.sarawak.gov.my/dashboard" target="_blank" rel="noopener">🌐 Website SURYA 2026 <span aria-hidden="true">↗</span></a><button class="btn inst" id="instBtn" type="button" hidden>📲 Pasang sebagai app</button></div>
   </div>
  </div>
 </header>
@@ -549,7 +553,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
 
 <footer class="band">
  <div class="wrap">
-  <p style="margin:0">Sumber jadual: <b>SURYA_2026_Master_Game_Calendar V4 (latest)</b> — tab <b>Summarised Week</b>. Majlis rasmi, dan sukan yang langsung tiada dalam tab itu pada sesuatu tarikh, diambil daripada tab <b>Ringkasan Kejohanan</b> (ditanda pada kad slot). Acara yang berulang dalam tab itu (cth. Tenpin Bowling setiap jam) digabung menjadi satu blok masa; acara tanpa peringkat diberi peringkat daripada Ringkasan Kejohanan. Tab Summarised Week hanya menyenaraikan masa mula, jadi masa tamat ialah anggaran. Pasukan yang bertanding dipadankan daripada <b>Fixtures sistem SURYA26</b> (surya26.sarawak.gov.my); perlawanan yang tiada dalam Summarised Week ditambah sebagai slot sendiri. Butang <b>Sync jadual</b> membaca kedua-dua sumber terus. Setiap kad menyatakan sumbernya di bahagian bawah. Sesiapa boleh tekan <b>Sync dari Master Calendar</b> di tab Jadual untuk membaca versi terkini. Semua masa waktu Sarawak (GMT+8).</p>
+  <p style="margin:0">Sumber jadual: <b>SURYA_2026_Master_Game_Calendar V4 (latest)</b> — tab <b>Summarised Week</b>. Majlis rasmi, dan sukan yang langsung tiada dalam tab itu pada sesuatu tarikh, diambil daripada tab <b>Ringkasan Kejohanan</b> (ditanda pada kad slot). Acara yang berulang dalam tab itu (cth. Tenpin Bowling setiap jam) digabung menjadi satu blok masa; acara tanpa peringkat diberi peringkat daripada Ringkasan Kejohanan. Tab Summarised Week hanya menyenaraikan masa mula, jadi masa tamat ialah anggaran. Pasukan yang bertanding dipadankan daripada <b>Fixtures sistem SURYA26</b> (<a class="srcl" href="https://surya26.sarawak.gov.my/dashboard" target="_blank" rel="noopener">Website SURYA 2026 — surya26.sarawak.gov.my</a>); perlawanan yang tiada dalam Summarised Week ditambah sebagai slot sendiri. Butang <b>Sync jadual</b> membaca kedua-dua sumber terus. Setiap kad menyatakan sumbernya di bahagian bawah. Sesiapa boleh tekan <b>Sync dari Master Calendar</b> di tab Jadual untuk membaca versi terkini. Semua masa waktu Sarawak (GMT+8).</p>
   <details>
    <summary>Cara guna</summary>
    <ul>
@@ -1692,7 +1696,7 @@ $('#aSync').addEventListener('click', async () => {
 function renderJadMeta() {
   $('#jMeta').innerHTML = `Sesi &amp; masa: <b>Master Game Calendar</b> (tab Summarised Week) — ` + (jadMeta && jadMeta.at
     ? `disegerak ${esc(jadMeta.at)}${jadMeta.by ? ' oleh ' + esc(jadMeta.by) : ''}`
-    : `dikemas kini ${esc(DATA.jadUpdated || DATA.updated || '')}`) + `.<br>Perlawanan &amp; pasukan: <b>SURYA26</b> (Fixtures) — ` + (fixMeta && fixMeta.at
+    : `dikemas kini ${esc(DATA.jadUpdated || DATA.updated || '')}`) + `.<br>Perlawanan &amp; pasukan: <a class="srcl" href="https://surya26.sarawak.gov.my/dashboard" target="_blank" rel="noopener"><b>Website SURYA 2026</b></a> (Fixtures SURYA26) — ` + (fixMeta && fixMeta.at
     ? `${fixMeta.copy ? 'salinan' : 'disegerak'} ${esc(fixMeta.at)}${fixMeta.by ? ' oleh ' + esc(fixMeta.by) : ''}` : 'belum disegerak') + `. Masa tamat ialah anggaran.`;
 }
 const jidTxt = id => {
