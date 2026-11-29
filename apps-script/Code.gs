@@ -9,6 +9,7 @@
  */
 
 const TZ = 'Asia/Kuching';
+const TRACKER_ID = '1LF_vh6iH4Neonb03dem6qecFUjv_iTDd'; /* MASTER TRACKER_ACCOMODATION FOR SURYA 2026.xlsx (Google Drive) */
 const SLOT_RE = /^[\w-]{1,80}$/;
 const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
@@ -100,9 +101,10 @@ function slotData_() {
   });
   return { tugasan: tug, status: st };
 }
-function readAll_(haveRev, havePrev) {
-  const rev = rev_('REV'), prev = rev_('PREV');
-  const res = { ok: true, rev: rev, prev: prev };
+function readAll_(haveRev, havePrev, haveArev) {
+  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV');
+  const res = { ok: true, rev: rev, prev: prev, arev: arev };
+  if (haveArev !== arev && arev !== '0') res.arr = arrData_();
   const cache = CacheService.getScriptCache();
   if (haveRev !== rev) {
     let d = cache.get('d' + rev);
@@ -210,7 +212,7 @@ function relabel_() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.a === 'all') {
-    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''))); }
+    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''))); }
     catch (err) { return out_({ ok: false, err: String(err.message || err) }); }
   }
   return out_({ ok: true, app: 'SURYA 2026 Jadual Liputan API' });
@@ -229,6 +231,7 @@ function doPost(e) {
       case 'bulkPetugas': requirePin_(b.pin); return out_(bulkPetugas_(b.list));
       case 'delPetugas': requirePin_(b.pin); return out_(delPetugas_(b.id));
       case 'assign': requirePin_(b.pin); return out_(assign_(b.slots, b.ids, b.labels));
+      case 'syncArr': requirePin_(b.pin); return out_(syncArr_(b.by));
     }
     return out_({ ok: false, err: 'unknown' });
   } catch (err) {
@@ -236,4 +239,320 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------------- ketibaan: sync dari MASTER TRACKER ---------------- */
+/* Jalankan authorizeDrive() sekali dari editor untuk memberi kebenaran membaca Google Drive. */
+function authorizeDrive() { Logger.log('Fail tracker: ' + DriveApp.getFileById(trackerId_()).getName()); }
+function trackerId_() { return PropertiesService.getScriptProperties().getProperty('TRACKER_ID') || TRACKER_ID; }
+function arrSheet_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName('Ketibaan');
+  if (!sh) {
+    sh = ss.insertSheet('Ketibaan');
+    sh.getRange('A:F').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 6).setValues([['json', 'disegerak', 'oleh', 'tracker_dikemas_kini', 'isu', 'ringkasan']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function arrData_() {
+  const sh = arrSheet_();
+  if (sh.getLastRow() < 2) return null;
+  const v = sh.getRange(2, 1, 1, 6).getValues()[0].map(String);
+  let list = [];
+  try { list = JSON.parse(v[0] || '[]'); } catch (e) { list = []; }
+  return { list: list, at: v[1], by: v[2], mod: v[3], issues: v[4] ? v[4].split('\n') : [] };
+}
+function moveSlot_(name, from, to) {
+  const row = findRow_(name, from);
+  if (row < 0 || findRow_(name, to) > 0) return false;
+  sheet_(name).getRange(row, 1).setNumberFormat('@').setValue(to);
+  return true;
+}
+function syncArr_(by) {
+  const file = DriveApp.getFileById(trackerId_());
+  const zip = Utilities.newBlob(file.getBlob().getBytes(), 'application/zip', 'tracker.zip');
+  const files = {};
+  Utilities.unzip(zip).forEach(function (b) {
+    const n = b.getName();
+    if (/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/.test(n)) files[n] = b.getDataAsString('UTF-8');
+  });
+  const res = arrBuild_(xlsxRead_(files, ARR_ZONES.concat([ARR_ORDER])));
+  if (res.list.length < 5) throw new Error('Hanya ' + res.list.length + ' ketibaan ditemui — struktur fail tracker mungkin berubah. Data lama dikekalkan.');
+  /* pindah tugasan/status ketibaan yang masanya berubah (kontinjen sama) */
+  const ids = {}; res.list.forEach(function (a) { ids[a.id] = a; });
+  const used = {}; rows_('Tugasan').concat(rows_('Status')).forEach(function (r) { used[r.slot_id] = 1; });
+  const moved = [], orphan = [];
+  Object.keys(used).forEach(function (old) {
+    if (old.indexOf('arr-') !== 0 || ids[old]) return;
+    const slug = old.split('-').slice(3).join('-');
+    const cands = res.list.filter(function (a) { return a.id.split('-').slice(3).join('-') === slug && !used[a.id]; });
+    const sameDay = cands.filter(function (a) { return a.id.split('-')[1] === old.split('-')[1]; });
+    const to = sameDay.length === 1 ? sameDay[0] : cands.length === 1 ? cands[0] : null;
+    if (!to) { orphan.push(old); return; }
+    const a = moveSlot_('Tugasan', old, to.id), b = moveSlot_('Status', old, to.id);
+    if (a || b) { used[to.id] = 1; moved.push(old + ' → ' + to.id); } else orphan.push(old);
+  });
+  const at = now_(), mod = Utilities.formatDate(file.getLastUpdated(), TZ, 'd/M/yyyy HH:mm');
+  const pax = res.list.reduce(function (t, a) { return t + (a.pax || 0); }, 0);
+  const sh = arrSheet_();
+  sh.getRange(2, 1, 1, 6).setNumberFormat('@').setValues([[JSON.stringify(res.list), at, str_(by || 'Admin', 60), mod, res.issues.join('\n'), res.list.length + ' ketibaan, ' + pax + ' peserta']]);
+  bump_('AREV');
+  if (moved.length) bump_('REV');
+  return { ok: true, n: res.list.length, pax: pax, at: at, mod: mod, issues: res.issues, moved: moved, orphan: orphan };
+}
+/* ================= KETIBAAN: baca MASTER TRACKER (xlsx) ================= */
+/* Sumber: tab "ARRIVAL (TIME IN ORDER)" (masa, peserta, sukan) + tab zon (no. penerbangan, semakan percanggahan). */
+const ARR_SPORT = {'BOLA SEPAK': 'bola-sepak', 'BOLA JARING': 'bola-jaring', 'BOLA TAMPAR': 'bola-tampar', 'BADMINTON': 'badminton',
+  'PING PONG': 'ping-pong', 'DART': 'dart', 'BOWLING': 'tenpin', 'TENPIN BOWLING': 'tenpin', 'PICKLEBOL': 'pickleball', 'PICKLEBALL': 'pickleball',
+  'E-SPORT': 'esport', 'E-SPORTS': 'esport', 'ESPORT': 'esport', 'ESPORTS': 'esport', 'GOLF': 'golf'};
+const ARR_SPN = {'bola-sepak': 'Bola Sepak', 'bola-jaring': 'Bola Jaring', 'bola-tampar': 'Bola Tampar', 'badminton': 'Badminton', 'ping-pong': 'Ping Pong',
+  'dart': 'Dart', 'tenpin': 'Tenpin Bowling', 'pickleball': 'Pickleball', 'esport': 'E-Sport', 'golf': 'Golf'};
+const ARR_KONT = {'JKR MALAYSIA': 'JKR Malaysia', 'TERENGGANU': 'JKR Terengganu', 'SABAH': 'JKR Sabah', 'NEGERI SEMBILAN': 'JKR Negeri Sembilan',
+  'KEDAH': 'JKR Kedah', 'JOHOR': 'JKR Johor', 'LABUAN': 'JKR W.P. Labuan', 'PAHANG': 'JKR Pahang', 'KADER': 'JKR KADER', 'KELANTAN': 'JKR Kelantan',
+  'PERAK': 'JKR Perak', 'SELANGOR': 'JKR Selangor', 'PERLIS': 'JKR Perlis', 'CREATE': 'JKR CREATE', 'W.P KUALA LUMPUR': 'JKR W.P. Kuala Lumpur',
+  'PULAU PINANG': 'JKR Pulau Pinang', 'MELAKA': 'JKR Melaka'};
+const ARR_ZONES = ['ZON UTARA', 'ZON TENGAH', 'TIMUR', 'SELATAN', 'BORNEO'];
+const ARR_ORDER = 'ARRIVAL (TIME IN ORDER)';
+
+function xEnt_(s) {
+  return String(s).replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(Number(d)); })
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+function xCol_(letters) { let n = 0; for (let i = 0; i < letters.length; i++) n = n * 26 + letters.charCodeAt(i) - 64; return n; }
+function xAddr_(a) { const m = /^([A-Z]+)(\d+)$/.exec(a); return [Number(m[2]), xCol_(m[1])]; }
+function xAttr_(attrs, name) { const m = new RegExp('\\b' + name + '="([^"]*)"').exec(attrs); return m ? xEnt_(m[1]) : null; }
+
+/* files: { 'xl/workbook.xml': '<…>', … } → { sheet name: { cells: {"r,c": {k,s|n,d}}, merge: {"r,c": "ar,ac"}, maxRow } } */
+function xlsxRead_(files, wanted) {
+  const wbx = files['xl/workbook.xml'], rels = files['xl/_rels/workbook.xml.rels'] || '';
+  const target = {};
+  rels.replace(/<Relationship\b([^>]*)\/?>/g, function (m, a) { target[xAttr_(a, 'Id')] = xAttr_(a, 'Target'); return m; });
+  const sst = [];
+  (files['xl/sharedStrings.xml'] || '').replace(/<si>([\s\S]*?)<\/si>/g, function (m, inner) {
+    let t = ''; inner.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, function (m2, x) { t += xEnt_(x); return m2; });
+    sst.push(t); return m;
+  });
+  const fmts = {}, xfDate = [];
+  const sty = files['xl/styles.xml'] || '';
+  sty.replace(/<numFmt\b([^>]*)\/?>/g, function (m, a) { fmts[xAttr_(a, 'numFmtId')] = xAttr_(a, 'formatCode'); return m; });
+  const cx = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(sty);
+  if (cx) cx[1].replace(/<xf\b([^>]*?)\/?>/g, function (m, a) {
+    const id = Number(xAttr_(a, 'numFmtId') || 0);
+    let isD = (id >= 14 && id <= 22) || (id >= 45 && id <= 47);
+    if (!isD && fmts[id]) isD = /[dmyhs]/i.test(fmts[id].replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, ''));
+    xfDate.push(isD); return m;
+  });
+  const out = {};
+  wbx.replace(/<sheet\b([^>]*)\/?>/g, function (m, a) {
+    const name = xAttr_(a, 'name'), rid = xAttr_(a, 'r:id');
+    if (wanted && wanted.indexOf(name) < 0) return m;
+    let path = target[rid] || ''; path = path.charAt(0) === '/' ? path.slice(1) : 'xl/' + path;
+    const xml = files[path]; if (!xml) return m;
+    const cells = {}, merge = {}; let maxRow = 0;
+    xml.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function (m2, ca, inner) {
+      const ref = xAttr_(ca, 'r'); if (!ref || !inner) return m2;
+      const rc = xAddr_(ref), t = xAttr_(ca, 't'), s = Number(xAttr_(ca, 's') || 0);
+      const v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+      let cell = null;
+      if (t === 's') { if (v) cell = {k: 's', s: sst[Number(v[1])] || ''}; }
+      else if (t === 'inlineStr') { let x = ''; inner.replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, function (m3, y) { x += xEnt_(y); return m3; }); cell = {k: 's', s: x}; }
+      else if (t === 'str' || t === 'e') { if (v) cell = {k: 's', s: xEnt_(v[1])}; }
+      else if (t === 'b') { if (v) cell = {k: 's', s: v[1] === '1' ? 'TRUE' : 'FALSE'}; }
+      else if (v && v[1] !== '') cell = {k: 'n', n: Number(v[1]), d: !!xfDate[s]};
+      if (cell && !(cell.k === 's' && cell.s.trim() === '')) { cells[rc[0] + ',' + rc[1]] = cell; if (rc[0] > maxRow) maxRow = rc[0]; }
+      return m2;
+    });
+    xml.replace(/<mergeCell ref="([A-Z]+\d+):([A-Z]+\d+)"\s*\/>/g, function (m2, a1, a2) {
+      const p = xAddr_(a1), q = xAddr_(a2);
+      for (let r = p[0]; r <= q[0]; r++) for (let c = p[1]; c <= q[1]; c++) merge[r + ',' + c] = p[0] + ',' + p[1];
+      return m2;
+    });
+    out[name] = {cells: cells, merge: merge, maxRow: maxRow};
+    return m;
+  });
+  return out;
+}
+function xGet_(sh, r, c) { const k = sh.merge[r + ',' + c] || (r + ',' + c); return {v: sh.cells[k] || null, a: k}; }
+function xStr_(v) { return !v ? '' : v.k === 's' ? v.s.trim() : String(v.n); }
+
+const P2_ = function (x) { return (x < 10 ? '0' : '') + x; };
+function arrSerial_(n) { const d = new Date(Math.round((n - 25569) * 86400000)); return {y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), min: Math.round((n - Math.floor(n)) * 1440)}; }
+function arrMkDate_(m, d) { return (m === 11 || m === 12) && d >= 1 && d <= 31 ? '2026-' + P2_(m) + '-' + P2_(d) : null; }
+/* tarikh: nombor bersiri (dengan pembetulan hari/bulan tertukar) atau teks "1.12.2026", "01 DIS 2026", "30/11/2026" */
+function arrDate_(v, fix) {
+  if (!v) return null;
+  if (v.k === 'n') {
+    if (v.n < 1) return null;
+    const x = arrSerial_(v.n);
+    if (x.m === 11 || x.m === 12) return arrMkDate_(x.m, x.d);
+    if (fix && (x.d === 11 || x.d === 12)) return arrMkDate_(x.d, x.m);
+    return null;
+  }
+  const s = v.s.toUpperCase();
+  const m = /(\d{1,2})\s*[./\- ]\s*(\d{1,2}|NOV|DIS|DEC)\b/.exec(s);
+  if (!m) return null;
+  const mo = /^\d+$/.test(m[2]) ? Number(m[2]) : m[2] === 'NOV' ? 11 : 12;
+  return arrMkDate_(mo, Number(m[1]));
+}
+/* masa: pecahan hari atau teks "4.20 Ptg", "0910 AM", "12:40:00 PM", "11.15". Lebih daripada satu masa → null */
+function arrTimeStr_(s) {
+  s = String(s).toUpperCase();
+  const re = /(?<![\d.\/])(\d{1,2})[:.](\d{2})(?::\d{2})?(?![.\/]\d)|\b(\d{3,4})\b(?=\s*(?:A\.?\s?M|P\.?\s?M|PG|PTG|PAGI|PETANG|MALAM|MLM))/g;
+  const all = []; let m;
+  while ((m = re.exec(s))) all.push(m);
+  if (all.length !== 1) return null;
+  m = all[0];
+  let h, mi;
+  if (m[3]) { h = Number(m[3].slice(0, -2)); mi = Number(m[3].slice(-2)); } else { h = Number(m[1]); mi = Number(m[2]); }
+  const tail = s.slice(m.index + m[0].length, m.index + m[0].length + 12);
+  const pm = /^\s*(P\.?\s?M|PTG|PETANG|MALAM|MLM)/.test(tail), am = /^\s*(A\.?\s?M|PG|PAGI)/.test(tail);
+  if (pm && h < 12) h += 12; if (am && h === 12) h = 0;
+  return h < 24 && mi < 60 ? P2_(h) + ':' + P2_(mi) : null;
+}
+function arrTime_(v) {
+  if (!v) return null;
+  if (v.k === 'n') {
+    if (!v.d && v.n >= 1 && v.n < 24) return arrTimeStr_(v.n.toFixed(2)); /* 11.15 ditaip sebagai nombor */
+    if (!v.d && v.n === 0) return null;
+    const x = v.n - Math.floor(v.n), t = Math.round(x * 1440); return P2_(Math.floor(t / 60) % 24) + ':' + P2_(t % 60);
+  }
+  return arrTimeStr_(v.s);
+}
+const ARR_FL_RE = /\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?(\d{3,4})\b/g;
+function arrLines_(s) { return String(s || '').split(/\n+|;/).map(function (x) { return x.trim(); }).filter(String); }
+function arrTimesIn_(s) {
+  const o = [];
+  arrLines_(s).forEach(function (ln) {
+    const t = arrTimeStr_(ln); if (!t) return;
+    const rest = ln.replace(/(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(?:A\.?\s?M\.?|P\.?\s?M\.?|PG|PTG|PAGI|PETANG|MALAM|MLM)?/i, '').replace(/^[\s*=:\-–,]+|[\s*=:\-–,]+$/g, '').replace(/\s+/g, ' ');
+    o.push({t: t, rest: rest});
+  });
+  return o;
+}
+function arrJoin_(items) { /* [{l: 'Golf', x: '8.40 malam'}] → "8.40 malam (Golf, Dart)"; sukan digugurkan jika semua sama */
+  const by = {}, order = [];
+  items.forEach(function (it) { if (!by[it.x]) { by[it.x] = []; order.push(it.x); } if (by[it.x].indexOf(it.l) < 0) by[it.x].push(it.l); });
+  return order.map(function (x) { return x + ' (' + by[x].join(', ') + ')'; }).join('; ');
+}
+function arrFlights_(s) { const o = []; String(s || '').toUpperCase().replace(ARR_FL_RE, function (m, a, b) { if (o.indexOf(a + b) < 0) o.push(a + b); return m; }); return o; }
+function arrMins_(t) { const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function arrFmtD_(ds) { if (!ds) return ''; const p = ds.split('-'); return Number(p[2]) + (p[1] === '11' ? ' Nov' : ' Dis'); }
+function arrFmtT_(t) { if (!t) return ''; const m = arrMins_(t), h = Math.floor(m / 60), mi = m % 60, h12 = h % 12 || 12; return h12 + '.' + P2_(mi) + (h < 12 ? ' pagi' : h < 19 ? ' petang' : ' malam'); }
+function arrSport_(s) {
+  const u = String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  if (ARR_SPORT[u]) return ARR_SPORT[u];
+  if (/[,&]| DAN /.test(u)) return null; /* gabungan beberapa sukan = baris catatan */
+  const fz = [['PICKLE', 'pickleball'], ['BOWLING', 'tenpin'], ['PING PONG', 'ping-pong'], ['BADMINTON', 'badminton'], ['E-SPORT', 'esport'], ['ESPORT', 'esport']];
+  for (let i = 0; i < fz.length; i++) if (u.indexOf(fz[i][0]) >= 0) return fz[i][1];
+  return null;
+}
+function arrKont_(k) { k = String(k || '').toUpperCase().replace(/\s+/g, ' ').trim(); return ARR_KONT[k] || ('JKR ' + k.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); })); }
+function arrSlug_(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+
+function arrBuild_(wb) {
+  const issues = [];
+  /* 1. tab zon */
+  const zone = {};
+  ARR_ZONES.forEach(function (zn) {
+    const sh = wb[zn]; if (!sh) { issues.push('Tab ' + zn + ' tiada'); return; }
+    for (let r = 5; r <= sh.maxRow; r++) {
+      const sp = arrSport_(xStr_(xGet_(sh, r, 3).v)); if (!sp) continue;
+      const kr = xStr_(xGet_(sh, r, 2).v).toUpperCase().replace(/\s+/g, ' ').trim(); if (!kr || kr === 'SARAWAK') continue;
+      const fl = xGet_(sh, r, 11).v, dv = xGet_(sh, r, 12).v, tv = xGet_(sh, r, 13).v, pv = xGet_(sh, r, 5).v;
+      zone[kr + '|' + sp] = {kr: kr, sp: sp, pax: pv && pv.k === 'n' ? pv.n : Number(xStr_(pv)) || 0,
+        flRaw: xStr_(fl), dRaw: dv && dv.k === 's' ? dv.s.trim() : '', tRaw: tv && tv.k === 's' ? tv.s.trim() : '',
+        date: arrDate_(dv, true), time: arrTime_(tv), u: xStr_(xGet_(sh, r, 21).v)};
+      const z = zone[kr + '|' + sp];
+      z.times = z.time ? [{t: z.time, line: ''}] : arrTimesIn_(z.tRaw);
+      z.codes = arrFlights_(z.flRaw);
+      z.uTimes = arrTimesIn_(z.u).map(function (x) { return x.t; });
+      if (!z.date && z.dRaw) z.date = arrDate_({k: 's', s: z.dRaw}, true);
+    }
+  });
+  /* 2. tab ARRIVAL (TIME IN ORDER) */
+  const sh = wb[ARR_ORDER]; if (!sh) throw new Error('Tab ' + ARR_ORDER + ' tiada dalam fail');
+  const rows = []; let lastDate = null;
+  for (let r = 3; r <= sh.maxRow; r++) {
+    const cr = xStr_(xGet_(sh, r, 3).v); if (!cr) continue;
+    const sp = arrSport_(cr); if (!sp) { issues.push('Baris ' + r + ' dilangkau: "' + cr.replace(/\s+/g, ' ') + '"'); continue; }
+    const kr = xStr_(xGet_(sh, r, 2).v).toUpperCase().replace(/\s+/g, ' ').trim(); if (!kr) { issues.push('Baris ' + r + ': tiada nama kontinjen'); continue; }
+    const z = zone[kr + '|' + sp];
+    let date = arrDate_(xGet_(sh, r, 1).v, false) || (z && z.date) || lastDate;
+    if (!date) { issues.push('Baris ' + r + ': tiada tarikh'); continue; }
+    lastDate = date;
+    const pc = xGet_(sh, r, 4), tc = xGet_(sh, r, 6);
+    const pax = pc.v ? (pc.v.k === 'n' ? pc.v.n : Number(pc.v.s) || 0) : 0;
+    const traw = tc.v && tc.v.k === 's' ? tc.v.s : '';
+    const parts = []; let pm; const pre = /(\d+)\s*ORANG\s*[-–:]?\s*([^,;*]+)/gi;
+    while ((pm = pre.exec(traw))) { const t = arrTimeStr_(pm[2]); if (t) parts.push({pax: Number(pm[1]), t: t}); }
+    if (parts.length > 1) { parts.forEach(function (p, i) { rows.push({r: r, kr: kr, sp: sp, date: date, t: p.t, pax: p.pax, pa: pc.a + '#' + i, split: true}); }); continue; }
+    const t = arrTime_(tc.v);
+    if (!t) { issues.push('Baris ' + r + ' (' + kr + ', ' + ARR_SPN[sp] + '): masa tidak dapat dibaca "' + traw + '"'); continue; }
+    rows.push({r: r, kr: kr, sp: sp, date: date, t: t, pax: pax, pa: pc.a});
+  }
+  /* sel bercampur ("1 orang 10:55, 16 orang 4.50 ptg"): jika masa itu sudah ada baris sendiri, guna baris itu */
+  rows.filter(function (x) { return x.split; }).forEach(function (x) {
+    const twin = rows.filter(function (y) { return !y.split && y.kr === x.kr && y.sp === x.sp && y.date === x.date && y.t === x.t; })[0];
+    if (twin) { twin.pax = x.pax; twin.pa = twin.pa + '*'; x.drop = true; }
+  });
+  const R = rows.filter(function (x) { return !x.drop; });
+  /* 3. pasukan dalam tab zon tetapi tiada dalam senarai ikut masa */
+  const have = {}; R.forEach(function (x) { have[x.kr + '|' + x.sp] = 1; });
+  Object.keys(zone).forEach(function (key) {
+    if (have[key]) return;
+    const z = zone[key], date = z.date || arrDate_({k: 's', s: z.dRaw + ' ' + z.flRaw + ' ' + z.u}, true);
+    const t = z.times.length ? z.times[0].t : null;
+    if (!date || !t) { issues.push(arrKont_(z.kr) + ' (' + ARR_SPN[z.sp] + '): tiada dalam ARRIVAL (TIME IN ORDER) dan masa dalam tab zon tidak jelas'); return; }
+    R.push({r: 0, kr: z.kr, sp: z.sp, date: date, t: t, pax: z.pax, pa: 'z:' + key, fromZone: true});
+  });
+  /* 4. kumpul ikut tarikh + masa + kontinjen */
+  const G = {};
+  R.forEach(function (x) {
+    const key = x.date + ' ' + x.t + ' ' + x.kr;
+    const g = G[key] || (G[key] = {date: x.date, t: x.t, kr: x.kr, s: [], pax: 0, seen: {}, fl: [], notes: [], zone: false});
+    if (g.s.indexOf(x.sp) < 0) g.s.push(x.sp);
+    if (!g.seen[x.pa]) { g.seen[x.pa] = 1; g.pax += Number(x.pax) || 0; }
+    if (x.fromZone) g.zone = true;
+  });
+  /* 5. no. penerbangan & semakan tab zon */
+  const list = Object.keys(G).sort().map(function (key) {
+    const g = G[key], k = arrKont_(g.kr), diffs = [], minor = [], uNotes = [];
+    let confirm = false;
+    g.s.forEach(function (sp) {
+      const z = zone[g.kr + '|' + sp]; if (!z) return;
+      const lbl = ARR_SPN[sp], codes = z.codes;
+      const near = function (t) { return Math.abs(arrMins_(t) - arrMins_(g.t)) <= 15; };
+      const idx = z.date === g.date ? z.times.findIndex(function (x) { return near(x.t); }) : -1;
+      if (idx >= 0) {
+        const code = codes.length === z.times.length ? codes[idx] : codes.length === 1 ? codes[0] : '';
+        if (code && g.fl.indexOf(code) < 0) g.fl.push(code);
+        if (z.times[idx].t !== g.t) minor.push({l: lbl, x: arrFmtT_(z.times[idx].t)});
+        z.times.forEach(function (x, i) {
+          if (i === idx) return;
+          const other = Object.keys(G).some(function (k2) { const h = G[k2]; return h !== g && h.kr === g.kr && h.s.indexOf(sp) >= 0 && h.t === x.t; });
+          if (!other) minor.push({l: lbl, x: 'juga ' + arrFmtT_(x.t) + (x.rest ? ' · ' + x.rest : '') + (codes.length === z.times.length ? ' · ' + codes[i] : '')});
+        });
+        return;
+      }
+      if (z.uTimes.indexOf(g.t) >= 0) return; /* catatan zon menyebut masa yang sama */
+      if (z.date === g.date && !z.times.length && !z.tRaw) { if (codes.length === 1 && g.fl.indexOf(codes[0]) < 0) g.fl.push(codes[0]); return; }
+      if (z.date || z.times.length) {
+        const tt = z.times.length === 1 ? arrFmtT_(z.times[0].t) : z.tRaw.replace(/\s+/g, ' ');
+        diffs.push({l: lbl, x: [z.date && z.date !== g.date ? arrFmtD_(z.date) : '', tt, codes.join('/')].filter(String).join(', ')});
+        confirm = true;
+        if (z.u && /\d/.test(z.u)) uNotes.push(z.u.replace(/\s+/g, ' ').slice(0, 200));
+      } else if (z.flRaw || z.tRaw) {
+        diffs.push({l: lbl, x: '"' + [z.flRaw, z.dRaw, z.tRaw].filter(String).join(' · ').replace(/\s+/g, ' ').slice(0, 140) + '"'});
+      }
+    });
+    const notes = [];
+    if (g.zone) notes.push('Tiada dalam ARRIVAL (TIME IN ORDER) — diambil daripada tab zon');
+    if (minor.length) notes.push('Tab zon: ' + arrJoin_(minor));
+    if (diffs.length) notes.push('Tab zon berbeza: ' + arrJoin_(diffs) + (uNotes.length ? '. Catatan zon: ' + uNotes.filter(function (d, i, a) { return a.indexOf(d) === i; }).join(' / ') : '') + (confirm ? ' — sila sahkan' : ''));
+    return {id: 'arr-' + g.date.replace(/-/g, '') + '-' + g.t.replace(':', '') + '-' + arrSlug_(k), date: g.date, t: g.t, k: k, s: g.s, pax: g.pax, f: g.fl.join(' / '), n: notes.join('. ')};
+  });
+  return {list: list, issues: issues};
 }
