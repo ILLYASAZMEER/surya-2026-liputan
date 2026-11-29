@@ -378,6 +378,14 @@ dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .plist{display:flex;flex-direction:column;gap:4px;max-height:46dvh;overflow:auto}
 .plist>label{flex:none}
 .chk[hidden]{display:none!important}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tgrid label[hidden]{display:none}
+input[type=time]{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;width:100%}
+#fTnow:empty{display:none}
+.ovr{margin:8px 0 0;padding:7px 10px;border-radius:10px;font-size:12.5px;line-height:1.45;background:color-mix(in srgb,var(--d5) 10%,transparent);border:1px solid color-mix(in srgb,var(--d5) 38%,var(--line))}
+.ovr b{color:light-dark(#1f6fb5,#8ec5ff)}
+.ovb{flex:none;white-space:nowrap;display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:light-dark(#e3eefa,#1b3550);color:light-dark(#1f6fb5,#8ec5ff);font-weight:800;font-size:11.5px}
+.tt.chg,.arr .at.chg{color:light-dark(#1f6fb5,#8ec5ff)}
+.kov{color:light-dark(#1f6fb5,#8ec5ff)}
 .plist label,.chk{display:flex!important;align-items:center;gap:10px;min-height:48px;padding:4px 8px;border-radius:12px;border:1px solid var(--line);font-weight:500!important;cursor:pointer}
 #fCtext{width:100%;min-height:240px;font:14px/1.5 var(--bf);border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -590,6 +598,18 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fAsave">Simpan</button></div>
 </form></dialog>
 
+<dialog id="dT"><form id="fT">
+ <h2>Ubah tarikh &amp; masa</h2>
+ <p class="note" id="fTwhat"></p>
+ <label>Tarikh<select id="fTd"></select></label>
+ <div class="tgrid"><label id="fTl0"><span id="fTl0t">Masa mula</span><input id="fT0" type="time" required></label><label id="fTl1"><span>Masa tamat</span><input id="fT1" type="time"></label></div>
+ <p class="note" id="fTasal"></p>
+ <p class="note" id="fTnow"></p>
+ <p class="note">Kad akan menunjukkan catatan <b>&ldquo;Masa ditukar di website Coverage&rdquo;</b> bersama masa asal. Perubahan kekal walaupun jadual atau ketibaan disegerak semula. Tekan <b>Guna masa asal</b> untuk membatalkannya.</p>
+ <p class="err" id="fTerr"></p>
+ <div class="dacts"><button type="button" class="ghost sp-l" id="fTreset" hidden>Guna masa asal</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fTsave">Simpan</button></div>
+</form></dialog>
+
 <dialog id="dInst"><form>
  <h2>Pasang sebagai app</h2>
  <div id="instHow"></div>
@@ -647,6 +667,15 @@ const FIXNOTE = 'Tiada dalam Summarised Week';
 const JADRK = 'Tiada dalam Summarised Week — diambil daripada tab Ringkasan Kejohanan';
 const slugx = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const hasSwk = s => /\bsarawak\b/i.test(s);
+/* ---------- tarikh/masa yang ditukar oleh admin di website Coverage (Status: ubah) ---------- */
+let OVR = {};
+const OVJ = /^d=([1-5]);t0=(\d\d:\d\d);t1=(\d\d:\d\d)$/, OVA = /^date=(2026-1[12]-\d\d);t=(\d\d:\d\d)$/;
+function setOv(c) {
+  const o = {};
+  Object.entries(c || {}).forEach(([id, v]) => { const u = v && v.ubah; if (u && typeof u.v === 'string' && (OVJ.test(u.v) || OVA.test(u.v))) o[id] = {v: u.v, by: String(u.by || ''), at: String(u.at || '')}; });
+  const ch = JSON.stringify(o) !== JSON.stringify(OVR); OVR = o; return ch;
+}
+const ovSrc = e => e.xfix ? 'SURYA26 Fixtures' : 'Master Game Calendar';
 function attachFix() {
   for (let i = EV.length - 1; i >= 0; i--) if (EV[i].xfix) EV.splice(i, 1);
   EV.forEach(e => { e.fx = []; });
@@ -673,7 +702,11 @@ const fx1 = e => e.fx && e.fx.length === 1 && e.k !== 'prep' && mins(e.t1) - min
 const dispTi = e => { const f = fx1(e); return f ? f.teams : e.ti; };
 const swkHtml = s => esc(s).replace(/JKR Sarawak/g, '<mark class="swkm">JKR Sarawak</mark>');
 function deriveEv() {
-  attachFix();
+  EV.forEach(e => { if (e.o) { e.d = e.o.d; e.t0 = e.o.t0; e.t1 = e.o.t1; e.oe = e.o.oe; delete e.o; } });
+  attachFix(); /* padanan Fixtures guna masa asal sumber */
+  EV.forEach(e => { const u = OVR[e.id], m = u && OVJ.exec(u.v); if (!m || mins(m[3]) <= mins(m[2])) return;
+    e.o = {d: e.d, t0: e.t0, t1: e.t1, oe: e.oe}; e.d = +m[1]; e.t0 = m[2]; e.t1 = m[3]; e.oe = false; });
+  EV.sort((a, b) => a.d - b.d || mins(a.t0) - mins(b.t0) || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
   const c = {}; EV.forEach(e => { c[e.s] = (c[e.s] || 0) + 1; e.mi = c[e.s] % 2; });
   Object.keys(SPV).forEach(k => delete SPV[k]);
   Object.keys(SP).forEach(s => { SPV[s] = []; });
@@ -717,7 +750,7 @@ let isAdmin = !!pin, dbState = 'wait', rev = '', prev = '', arev = '', arrMeta =
 { const fc = store.get('fix', null); if (fc && fc.list && okFix(fc.list).length >= 10) { FIX = okFix(fc.list); fixMeta = fc.meta || fixMeta; frev = fc.frev || ''; deriveEv(); } }
 { const jc = store.get('jad', null); if (jc && jc.list && prepEv(jc.list)) { jadMeta = jc.meta || null; jrev = jc.jrev || ''; } }
 /* salinan terakhir (untuk dibuka tanpa internet dalam app) — tanpa gambar petugas supaya kecil */
-{ const sn = store.get('snap', null); if (sn && sn.P && sn.T && sn.C) { P = sn.P; T = sn.T; C = sn.C; } }
+{ const sn = store.get('snap', null); if (sn && sn.P && sn.T && sn.C) { P = sn.P; T = sn.T; C = sn.C; if (setOv(C)) deriveEv(); } }
 let snapT;
 function saveSnap() {
   clearTimeout(snapT);
@@ -742,8 +775,9 @@ async function pull() {
     if (j.tugasan && !pending) {
       T = j.tugasan || {};
       const o = {};
-      Object.entries(j.status || {}).forEach(([id, v]) => { o[id] = {items: {drive: v.drive, publisiti: v.publisiti, tiada_publisiti: v.tiada_publisiti || null, priority: v.priority || null}, nota: v.nota}; });
+      Object.entries(j.status || {}).forEach(([id, v]) => { o[id] = {items: {drive: v.drive, publisiti: v.publisiti, tiada_publisiti: v.tiada_publisiti || null, priority: v.priority || null}, nota: v.nota, ubah: v.ubah || null}; });
       C = o; rev = j.rev;
+      if (setOv(C)) { deriveEv(); arrOv(); }
     }
     let arrChanged = false;
     if (j.arr && Array.isArray(j.arr.list) && j.arr.list.length) { prepArr(j.arr.list); arrMeta = j.arr; arev = j.arev; arrChanged = true; }
@@ -886,16 +920,18 @@ function card(e) {
   const meta = [e.st !== e.ti ? e.st : '', f1 && !e.xfix && e.ti !== f1.teams ? e.ti : '', f1 && f1.st !== e.st ? f1.st : '', e.no, e.n === JADRK || e.n === FIXNOTE ? '' : e.n].filter(Boolean).map(esc).join(' · ');
   const src = e.xfix ? 'SURYA26 (Fixtures)' : e.n === JADRK ? 'Master Game Calendar — tab Ringkasan Kejohanan' : 'Master Game Calendar — tab Summarised Week';
   const srcL = `<p class="src">Sumber: ${src}${e.fx.length && !e.xfix ? ' · pasukan: SURYA26 (Fixtures)' : ''}${e.xfix ? ' · tiada dalam Summarised Week' : ''}</p>`;
+  const ov = e.o && OVR[e.id];
+  const ovL = ov ? `<p class="ovr">✎ <b>Masa ditukar di website Coverage</b>${ov.by ? ' oleh ' + esc(ov.by) : ''}${ov.at ? ' · ' + esc(ov.at) : ''}<br>Asal (${ovSrc(e)}): ${DAYS[e.o.d].h} ${e.o.d} Dis, ${e.o.t0}–${e.o.oe ? 'tamat' : e.o.t1}</p>` : '';
   const fxw = e.fx.length === 1 && e.fx[0].t !== e.t0 ? `<p class="warn"><b>Fixtures SURYA26:</b> mula ${esc(e.fx[0].t)}${f1 ? '' : ' · ' + esc(e.fx[0].teams)}</p>` : '';
   const fxl = e.fx.length > 1 || (e.fx.length === 1 && !f1) ? `<details class="fxd"${e.swk || e.fx.length <= 4 ? ' open' : ''}><summary>${e.fx.length} perlawanan (Fixtures SURYA26)${e.swk ? ' · <b class="swkt">JKR Sarawak bertanding</b>' : ''}</summary><ul class="ms fx">${e.fx.map(f => `<li class="${hasSwk(f.teams) ? 'swk-r' : ''}"><span>${esc(f.t)} · ${esc(f.st)}</span><b>${swkHtml(f.teams)}</b></li>`).join('')}</ul></details>` : '';
   return `<article class="ev ${e.k}${it.priority ? ' prio' : ''}" data-id="${e.id}" style="--sc:${SC[e.s]}">
-<div class="eh"><div><div class="r1"><span class="sp">${esc(SP[e.s])}</span><span class="tt">${e.t0}–${e.oe ? 'tamat' : e.t1}</span>${e.swk ? '<span class="swk">JKR Sarawak</span>' : ''}${it.priority ? '<span class="prb">PRIORITY</span>' : ''}${badge ? `<span class="fin">${badge}</span>` : ''}</div>
+<div class="eh"><div><div class="r1"><span class="sp">${esc(SP[e.s])}</span><span class="tt${ov ? ' chg' : ''}">${e.t0}–${e.oe ? 'tamat' : e.t1}</span>${ov ? '<span class="ovb">Masa ditukar</span>' : ''}${e.swk ? '<span class="swk">JKR Sarawak</span>' : ''}${it.priority ? '<span class="prb">PRIORITY</span>' : ''}${badge ? `<span class="fin">${badge}</span>` : ''}</div>
 <p class="venue">${esc(VN[e.v])}</p></div><img class="mas" src="${MAS(e.s)[e.mi]}" alt="Maskot ${e.mi ? 'Mimi' : 'Belang'} — ${esc(SP[e.s])}" loading="lazy"></div>
 <h3>${swkHtml(ti)}</h3>
 ${meta ? `<p class="meta">${meta}</p>` : ''}
-${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}${fxw}${fxl}${srcL}
+${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}${fxw}${fxl}${srcL}${ovL}
 ${e.m.length ? `<ul class="ms">${e.m.map(x => `<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b>${x[2] ? `<i>${esc(x[2])}</i>` : ''}</li>`).join('')}</ul>` : ''}
-<div class="ft"><div class="crew">${crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button>` : ''}</div>
+<div class="ft"><div class="crew">${crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button><button class="lnk" type="button" data-act="time">Ubah masa</button>` : ''}</div>
 <button class="ckb" type="button" data-act="ck" aria-expanded="${isOpen}" aria-label="Status liputan"><span class="st dr${it.drive ? ' on' : ''}">Drive</span>${it.tiada_publisiti ? '<span class="st na">Tiada publisiti</span>' : `<span class="st pb${it.publisiti ? ' on' : ''}">Publisiti</span>`}${hasNote ? '<span class="nt">+ Nota</span>' : ''}</button></div>
 ${isOpen ? ckHtml(e, it, nota) : ''}
 </article>`;
@@ -1289,6 +1325,74 @@ async function saveA(ev) {
   $('#fAsave').disabled = false; $('#fAsave').textContent = 'Simpan';
 }
 
+/* ---------- ubah tarikh & masa (admin) ---------- */
+let timing = null;
+const TDATES = ['2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
+function openT(id) {
+  if (!isAdmin) return;
+  if (!me) { askMe(() => openT(id)); return; }
+  const e = EV.find(x => x.id === id) || ARR.find(x => x.id === id); if (!e) return;
+  timing = id;
+  const o = e.o || e;
+  if (e.arr) {
+    $('#fTwhat').textContent = `Ketibaan · ${e.k}${e.f ? ' (' + e.f + ')' : ''} · ${e.pax} peserta`;
+    const ds = [...new Set(TDATES.concat([e.date, o.date]))].sort();
+    $('#fTd').innerHTML = ds.map(x => { const i = adI(x); return `<option value="${x}">${i.h}, ${i.d} ${i.b} 2026</option>`; }).join('');
+    $('#fTd').value = e.date; $('#fT0').value = e.t; $('#fT1').value = '';
+    $('#fTl0t').textContent = 'Masa ketibaan'; $('#fTl1').hidden = true; $('#fT1').required = false;
+    const i = adI(o.date);
+    $('#fTasal').textContent = `${e.o ? 'Masa asal' : 'Masa sekarang'} (Master Tracker): ${i.h} ${i.d} ${i.b}, ${o.t}`;
+  } else {
+    $('#fTwhat').textContent = `${SP[e.s]}${e.no ? ' ' + e.no : ''} · ${dispTi(e)} · ${short(e.v)}`;
+    $('#fTd').innerHTML = [1, 2, 3, 4, 5].map(d => `<option value="${d}">${DAYS[d].h}, ${d} Dis 2026</option>`).join('');
+    $('#fTd').value = String(e.d); $('#fT0').value = e.t0; $('#fT1').value = e.t1;
+    $('#fTl0t').textContent = 'Masa mula'; $('#fTl1').hidden = false; $('#fT1').required = true;
+    $('#fTasal').textContent = `${e.o ? 'Masa asal' : 'Masa sekarang'} (${ovSrc(e)}): ${DAYS[o.d].h} ${o.d} Dis, ${o.t0}–${o.oe ? 'tamat' : o.t1}`;
+  }
+  const ov = e.o && OVR[id];
+  $('#fTnow').innerHTML = ov ? `Ditukar oleh <b>${esc(ov.by || 'admin')}</b>${ov.at ? ' · ' + esc(ov.at) : ''}.` : '';
+  $('#fTreset').hidden = !ov; $('#fTerr').textContent = '';
+  $('#fTsave').disabled = false; $('#fTsave').textContent = 'Simpan';
+  $('#dT').showModal();
+}
+async function saveT(reset) {
+  const id = timing, e = EV.find(x => x.id === id) || ARR.find(x => x.id === id); if (!e) return;
+  const o = e.o || e, err = t => { $('#fTerr').textContent = t; };
+  let v = '';
+  if (!reset) {
+    const dv = $('#fTd').value, t0 = $('#fT0').value, t1 = $('#fT1').value;
+    if (!/^\d\d:\d\d$/.test(t0)) return err(e.arr ? 'Masukkan masa ketibaan.' : 'Masukkan masa mula.');
+    if (e.arr) v = `date=${dv};t=${t0}`;
+    else {
+      if (!/^\d\d:\d\d$/.test(t1)) return err('Masukkan masa tamat.');
+      if (mins(t1) <= mins(t0)) return err('Masa tamat mesti selepas masa mula.');
+      v = `d=${dv};t0=${t0};t1=${t1}`;
+    }
+    if (e.arr ? dv === o.date && t0 === o.t : +dv === o.d && t0 === o.t0 && t1 === o.t1) v = ''; /* sama dengan sumber — buang perubahan */
+    if (!v && !OVR[id]) { $('#dT').close(); toast('Tiada perubahan'); return; }
+  }
+  const btn = reset ? $('#fTreset') : $('#fTsave'), bt = btn.textContent;
+  $('#fTsave').disabled = true; $('#fTreset').disabled = true; btn.textContent = 'Menyimpan…'; err('');
+  const prevU = C[id] ? C[id].ubah || null : null;
+  const setU = u => { C[id] = Object.assign({}, C[id] || {items: {}}, {ubah: u}); setOv(C); deriveEv(); arrOv(); };
+  setU(v ? {v, by: me, at: nowStr()} : null);
+  const e2 = EV.find(x => x.id === id) || ARR.find(x => x.id === id);
+  pending++;
+  try {
+    await api({a: 'ubah', pin, slot: id, v, by: me, label: e2.arr ? arrLabel(e2) : label(e2)});
+    pending--;
+    $('#dT').close(); renderAll(); saveSnap();
+    toast(v ? 'Tarikh & masa dikemas kini' : 'Masa asal digunakan semula');
+    rev = ''; pull();
+  } catch (x) {
+    pending--; setU(prevU); renderAll();
+    err(x && x.code === 'unknown' ? 'Fungsi ubah masa belum diaktifkan pada pelayan. Hubungi admin website.' : x && x.code === 'bad' ? 'Tarikh atau masa tidak sah.' : failMsg(x));
+  }
+  $('#fTsave').disabled = false; $('#fTreset').disabled = false; btn.textContent = bt;
+}
+$('#fT').addEventListener('submit', ev => { ev.preventDefault(); saveT(false); });
+$('#fTreset').addEventListener('click', () => saveT(true));
+
 /* ---------- copy summary ---------- */
 function summary() {
   const list = visible();
@@ -1296,7 +1400,7 @@ function summary() {
   list.forEach(e => {
     if (e.d !== d0) { out += `\n\n*${DAYS[e.d].h.toUpperCase()}, ${e.d} DIS 2026*`; d0 = e.d; }
     const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean);
-    out += `\n${itemsOf(e.id).priority ? '[PRIORITY] ' : ''}${e.t0}–${e.oe ? 'tamat' : e.t1} | ${SP[e.s]}${e.no ? ' ' + e.no : ''}: ${dispTi(e)}${e.swk && !/sarawak/i.test(dispTi(e)) ? ' [JKR Sarawak]' : ''} @ ${short(e.v)}${crew.length ? ' — ' + crew.join(', ') : ''}`;
+    out += `\n${itemsOf(e.id).priority ? '[PRIORITY] ' : ''}${e.t0}–${e.oe ? 'tamat' : e.t1}${e.o ? ' (masa ditukar)' : ''} | ${SP[e.s]}${e.no ? ' ' + e.no : ''}: ${dispTi(e)}${e.swk && !/sarawak/i.test(dispTi(e)) ? ' [JKR Sarawak]' : ''} @ ${short(e.v)}${crew.length ? ' — ' + crew.join(', ') : ''}`;
   });
   return out + '\n\n' + location.href.split('#')[0];
 }
@@ -1327,6 +1431,7 @@ $('#list').addEventListener('click', ev => {
     if (open.has(id)) { open.delete(id); if (drafts[id] !== undefined) queueNote(id, true); } else open.add(id);
     refreshCard(id);
   } else if (b.dataset.act === 'assign') openA(id);
+  else if (b.dataset.act === 'time') openT(id);
   else if (b.dataset.act === 'prio') toggleItem(id, 'priority', !itemsOf(id).priority);
 });
 $('#list').addEventListener('change', ev => {
@@ -1409,13 +1514,21 @@ const adI = ds => { const [y, m, d] = ds.split('-').map(Number); const h = HARI[
 const adC = ds => ({'2026-12-01': 'var(--d1)', '2026-12-02': 'var(--d2)', '2026-12-03': 'var(--d3)', '2026-12-04': 'var(--d4)', '2026-12-05': 'var(--d5)'})[ds] || '#6c5c60';
 let aday = store.get('ad', ''); if (aday && !ADATES.includes(aday)) aday = '';
 let acrew = store.get('ac', '');
+const arrSet = a => { const p2 = x => String(x).padStart(2, '0'), hm = v => `${p2(Math.floor(v / 60))}:${p2(v % 60)}`, m = +a.date.split('-')[1], d = +a.date.split('-')[2], tm = mins(a.t);
+  Object.assign(a, {arr: true, dk: a.date, d: m === 12 ? d : 0, t0: hm(Math.max(0, tm - 30)), t1: hm(Math.min(1439, tm + 30))}); };
 function prepArr(list) {
-  const p2 = x => String(x).padStart(2, '0'), hm = v => `${p2(Math.floor(v / 60))}:${p2(v % 60)}`;
-  const ok = list.filter(a => a && /^arr-[\w-]{1,76}$/.test(a.id) && /^2026-1[12]-\d\d$/.test(a.date) && /^\d\d:\d\d$/.test(a.t) && Array.isArray(a.s));
-  ok.forEach(a => { const [y, m, d] = a.date.split('-').map(Number), tm = mins(a.t);
-    a.s = a.s.filter(x => SP[x]); a.pax = Number(a.pax) || 0; a.k = String(a.k || ''); a.f = String(a.f || ''); a.n = String(a.n || '');
-    Object.assign(a, {arr: true, dk: a.date, d: m === 12 ? d : 0, t0: hm(Math.max(0, tm - 30)), t1: hm(Math.min(1439, tm + 30))}); });
+  const ok = list.map(a => a && Object.assign({}, a, a.o && /^2026-1[12]-\d\d$/.test(a.o.date) && /^\d\d:\d\d$/.test(a.o.t) ? {date: a.o.date, t: a.o.t} : {}))
+    .filter(a => a && /^arr-[\w-]{1,76}$/.test(a.id) && /^2026-1[12]-\d\d$/.test(a.date) && /^\d\d:\d\d$/.test(a.t) && Array.isArray(a.s));
+  ok.forEach(a => { delete a.o; a.s = a.s.filter(x => SP[x]); a.pax = Number(a.pax) || 0; a.k = String(a.k || ''); a.f = String(a.f || ''); a.n = String(a.n || ''); });
   ARR.splice(0, ARR.length, ...ok);
+  arrOv();
+}
+/* masa ketibaan yang ditukar oleh admin — masa asal tracker disimpan dalam a.o */
+function arrOv() {
+  ARR.forEach(a => { if (a.o) { a.date = a.o.date; a.t = a.o.t; delete a.o; }
+    const u = OVR[a.id], m = u && OVA.exec(u.v); if (m) { a.o = {date: a.date, t: a.t}; a.date = m[1]; a.t = m[2]; }
+    arrSet(a); });
+  ARR.sort((x, y) => { const p = x.date + ' ' + x.t, q = y.date + ' ' + y.t; return p < q ? -1 : p > q ? 1 : 0; });
   ADATES.splice(0, ADATES.length, ...[...new Set(ARR.map(a => a.date))].sort());
   if (aday && !ADATES.includes(aday)) aday = '';
 }
@@ -1454,12 +1567,13 @@ function renderArr() {
       d0 = a.date;
     }
     const past = `${a.date} ${a.t}` < now;
-    const crew = crewOf(a.id), na = noCov(a.id);
-    out += `<div class="arr${past ? ' past' : ''}${na ? ' nocov' : ''}" data-aid="${esc(a.id)}"><div class="at">${a.t}</div><div>
+    const crew = crewOf(a.id), na = noCov(a.id), ov = a.o && OVR[a.id], oi = ov ? adI(a.o.date) : null;
+    out += `<div class="arr${past ? ' past' : ''}${na ? ' nocov' : ''}" data-aid="${esc(a.id)}"><div class="at${ov ? ' chg' : ''}">${a.t}</div><div>
 <div class="ak"><b>${esc(a.k)}</b>${a.f ? `<span class="fl" title="No. penerbangan">${esc(a.f)}</span>` : ''}<span class="px">${a.pax} peserta</span>${a === nextA ? '<span class="nx">Seterusnya</span>' : ''}</div>
 <div class="as">${a.s.map(s => `<span class="sp" style="--sc:${SC[s]}">${esc(SP[s])}</span>`).join('')}</div>
 ${a.n ? `<p class="warn">${esc(a.n)}</p>` : ''}
-<div class="aft"><div class="crew">${na ? '<span class="nab">Tiada liputan</span>' : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `${na ? '' : '<button class="lnk" type="button" data-act="aassign">Tetapkan petugas</button>'}<button class="lnk nob${na ? ' on' : ''}" type="button" data-act="anone" aria-pressed="${na}">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button>` : ''}</div></div></div></div>`;
+${ov ? `<p class="ovr">✎ <b>Masa ditukar di website Coverage</b>${ov.by ? ' oleh ' + esc(ov.by) : ''}${ov.at ? ' · ' + esc(ov.at) : ''}<br>Asal (Master Tracker): ${oi.h} ${oi.d} ${oi.b}, ${a.o.t}</p>` : ''}
+<div class="aft"><div class="crew">${na ? '<span class="nab">Tiada liputan</span>' : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `${na ? '' : '<button class="lnk" type="button" data-act="aassign">Tetapkan petugas</button>'}<button class="lnk nob${na ? ' on' : ''}" type="button" data-act="anone" aria-pressed="${na}">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button><button class="lnk" type="button" data-act="atime">Ubah masa</button>` : ''}</div></div></div></div>`;
   });
   if (d0) out += '</div>';
   $('#aList').innerHTML = out || '<p class="note">Tiada ketibaan.</p>';
@@ -1469,7 +1583,7 @@ function arrSummary() {
   aList().forEach(a => {
     if (a.date !== d0) { const i = adI(a.date); out += `\n\n*${i.h.toUpperCase()}, ${i.d} ${i.b.toUpperCase()} 2026*`; d0 = a.date; }
     const cr = crewOf(a.id).map(p => P[p].nama).filter(Boolean);
-    out += `\n${a.t} | ${a.k}${a.f ? ' (' + a.f + ')' : ''} – ${a.pax} peserta: ${a.s.map(s => SP[s]).join(', ')}${noCov(a.id) ? ' — TIADA LIPUTAN' : cr.length ? ' — Petugas: ' + cr.join(', ') : ''}`;
+    out += `\n${a.t}${a.o ? ' (masa ditukar)' : ''} | ${a.k}${a.f ? ' (' + a.f + ')' : ''} – ${a.pax} peserta: ${a.s.map(s => SP[s]).join(', ')}${noCov(a.id) ? ' — TIADA LIPUTAN' : cr.length ? ' — Petugas: ' + cr.join(', ') : ''}`;
   });
   return out + '\n\nSumber: Master Tracker Accommodation SURYA 2026\n' + location.href.split('#')[0] + '#ketibaan';
 }
@@ -1483,6 +1597,7 @@ $('#aList').addEventListener('click', ev => {
   const row = b.closest('[data-aid]'); if (!row) return;
   if (b.dataset.act === 'aassign') { if (isAdmin) openA(row.dataset.aid); }
   if (b.dataset.act === 'anone') toggleNoCov(row.dataset.aid);
+  if (b.dataset.act === 'atime') openT(row.dataset.aid);
 });
 document.addEventListener('click', ev => { const l = ev.target.closest('[data-acrew]'); if (!l) return; acrew = l.dataset.acrew; aday = ''; store.set('ac', acrew); store.set('ad', null); });
 function toggleNoCov(id) {
@@ -1584,20 +1699,20 @@ function kItems() {
     if (!kal.prep && e.k === 'prep') return;
     const crew = crewOf(e.id); if (c && !crew.includes(c)) return;
     out.push({id: e.id, kind: 'ev', date: dkey(e), a: mins(e.t0), b: Math.max(mins(e.t1), mins(e.t0) + 30), t: e.t0, t1: e.oe ? 'tamat' : e.t1, s: e.s, lane: e.s,
-      title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, crew, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
+      title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, ov: !!e.o, crew, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
   });
   if (kal.arr) ARR.forEach(a => {
     const crew = crewOf(a.id); if (c && !crew.includes(c)) return;
     out.push({id: a.id, kind: 'arr', date: a.date, a: mins(a.t), b: mins(a.t) + 40, t: a.t, t1: '', s: a.s[0] || 'majlis', lane: 'arr',
-      title: a.k, sub: (a.f ? a.f + ' · ' : '') + a.pax + ' peserta', crew, na: noCov(a.id), sports: a.s});
+      title: a.k, sub: (a.f ? a.f + ' · ' : '') + a.pax + ' peserta', crew, na: noCov(a.id), sports: a.s, ov: !!a.o});
   });
   return out.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.a - y.a || (x.kind === 'arr' ? -1 : 1));
 }
 const kCrewHtml = it => it.na ? '<span class="kna">Tiada liputan</span>' : it.crew.length ? `<span class="kcrew">${it.crew.slice(0, 4).map(p => okFoto(P[p].foto) ? `<img src="${P[p].foto}" alt="" title="${esc(P[p].nama || '')}">` : `<i title="${esc(P[p].nama || '')}">${esc(initials(P[p].nama))}</i>`).join('')}${it.crew.length > 4 ? `<i>+${it.crew.length - 4}</i>` : ''}</span>` : '';
 const kColor = it => it.kind === 'arr' ? '#5b6b7a' : SC[it.s];
 function kItem(it, style, tiny) {
-  return `<button type="button" class="ki ${it.kind === 'arr' ? 'ki-arr' : 'ki-ev'}${it.prep ? ' prep' : ''}${it.fin ? ' fin' : ''}${it.na ? ' na' : ''}${tiny ? ' tiny' : ''}" data-kid="${esc(it.id)}" data-kk="${it.kind}" style="--sc:${kColor(it)}${style || ''}" title="${esc((it.kind === 'arr' ? 'Ketibaan ' : SP[it.s] + ' ') + it.t + (it.t1 ? '–' + it.t1 : '') + ' · ' + it.title + ' · ' + it.sub)}">
-<span class="kt">${it.kind === 'arr' ? '✈ ' : ''}${it.t}${it.t1 ? '–' + it.t1 : ''}${it.prio ? ' <b class="kpr">★</b>' : ''}${it.swk ? ' <b class="kswk">SWK</b>' : ''}</span>
+  return `<button type="button" class="ki ${it.kind === 'arr' ? 'ki-arr' : 'ki-ev'}${it.prep ? ' prep' : ''}${it.fin ? ' fin' : ''}${it.na ? ' na' : ''}${tiny ? ' tiny' : ''}" data-kid="${esc(it.id)}" data-kk="${it.kind}" style="--sc:${kColor(it)}${style || ''}" title="${esc((it.kind === 'arr' ? 'Ketibaan ' : SP[it.s] + ' ') + it.t + (it.t1 ? '–' + it.t1 : '') + ' · ' + it.title + ' · ' + it.sub + (it.ov ? ' · masa ditukar di website Coverage' : ''))}">
+<span class="kt">${it.kind === 'arr' ? '✈ ' : ''}${it.t}${it.t1 ? '–' + it.t1 : ''}${it.prio ? ' <b class="kpr">★</b>' : ''}${it.swk ? ' <b class="kswk">SWK</b>' : ''}${it.ov ? ' <b class="kov" title="Masa ditukar di website Coverage">✎</b>' : ''}</span>
 <span class="kn">${it.kind === 'ev' ? `<em>${esc(SP[it.s])}</em> ` : ''}${esc(it.title)}</span>
 <span class="ks">${esc(it.sub)}</span>${kCrewHtml(it)}</button>`;
 }

@@ -1,7 +1,7 @@
 /* Service worker — Jadual Liputan SURYA 2026 (app web).
    Halaman: rangkaian dahulu (sentiasa versi terkini bila ada internet), salinan simpanan bila luar talian.
    Gambar & ikon: simpanan dahulu. API Apps Script tidak disimpan oleh service worker. */
-const VER = '2251e90a0c';
+const VER = '15cab0a002';
 const SHELL = 'surya26-shell-' + VER, ASSETS = 'surya26-assets-v1';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'surya-logo.webp', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 const MASKOT = ["maskot/badminton-belang.webp", "maskot/badminton-mimi.webp", "maskot/bola-jaring-belang.webp", "maskot/bola-jaring-mimi.webp", "maskot/bola-sepak-belang.webp", "maskot/bola-sepak-mimi.webp", "maskot/bola-tampar-belang.webp", "maskot/bola-tampar-mimi.webp", "maskot/dart-belang.webp", "maskot/dart-mimi.webp", "maskot/esport-belang.webp", "maskot/esport-mimi.webp", "maskot/golf-belang.webp", "maskot/golf-mimi.webp", "maskot/majlis-belang.webp", "maskot/majlis-mimi.webp", "maskot/pickleball-belang.webp", "maskot/pickleball-mimi.webp", "maskot/ping-pong-belang.webp", "maskot/ping-pong-mimi.webp", "maskot/tenpin-belang.webp", "maskot/tenpin-mimi.webp"];
