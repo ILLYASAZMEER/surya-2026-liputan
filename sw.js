@@ -1,7 +1,7 @@
 /* Service worker — Jadual Liputan SURYA 2026 (app web).
    Halaman: rangkaian dahulu (sentiasa versi terkini bila ada internet), salinan simpanan bila luar talian.
    Gambar & ikon: simpanan dahulu. API Apps Script tidak disimpan oleh service worker. */
-const VER = '1c9f44ec0b';
+const VER = '4309e6a19b';
 const SHELL = 'surya26-shell-' + VER, ASSETS = 'surya26-assets-v1';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'surya-logo.webp', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 const MASKOT = ["maskot/badminton-belang.webp", "maskot/badminton-mimi.webp", "maskot/bola-jaring-belang.webp", "maskot/bola-jaring-mimi.webp", "maskot/bola-sepak-belang.webp", "maskot/bola-sepak-mimi.webp", "maskot/bola-tampar-belang.webp", "maskot/bola-tampar-mimi.webp", "maskot/dart-belang.webp", "maskot/dart-mimi.webp", "maskot/esport-belang.webp", "maskot/esport-mimi.webp", "maskot/golf-belang.webp", "maskot/golf-mimi.webp", "maskot/majlis-belang.webp", "maskot/majlis-mimi.webp", "maskot/pickleball-belang.webp", "maskot/pickleball-mimi.webp", "maskot/ping-pong-belang.webp", "maskot/ping-pong-mimi.webp", "maskot/tenpin-belang.webp", "maskot/tenpin-mimi.webp"];
@@ -21,7 +21,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return; /* API: terus ke rangkaian */
   if (req.mode === 'navigate' || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname))) {
-    e.respondWith(timeout(fetch(req), 6000).then(res => {
+    /* no-cache: sentiasa semak versi terkini dengan pelayan (bukan salinan lama cache pelayar) */
+    e.respondWith(timeout(fetch(req.url, {cache: 'no-cache', credentials: 'same-origin'}), 6000).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open(SHELL).then(c => c.put('index.html', cp)); }
       return res;
     }).catch(() => caches.match('index.html', {ignoreSearch: true}).then(r => r || caches.match('./'))));

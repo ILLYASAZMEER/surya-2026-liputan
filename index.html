@@ -1912,7 +1912,17 @@ $('#instBtn').addEventListener('click', async () => {
     : '<ol><li>Buka halaman ini dalam <b>Chrome</b>.</li><li>Tekan menu <b>⋮</b> di penjuru atas kanan.</li><li>Pilih <b>Pasang app</b> atau <b>Tambah ke skrin utama</b>, kemudian <b>Pasang</b>.</li></ol>';
   $('#dInst').showModal();
 });
-if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+/* versi baharu website: service worker baharu ambil alih → muat semula sekali (tunggu jika admin sedang mengisi) */
+if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => {
+  const had = !!navigator.serviceWorker.controller; let reloading = false;
+  const busy = () => document.querySelector('dialog[open]') || pending || pPending || Object.keys(drafts).length || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  const reload = () => { if (busy()) { setTimeout(reload, 3000); return; } location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) { reloading = true; reload(); } });
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+});
 renderInst();
 
 /* ---------- boot ---------- */
