@@ -17,7 +17,7 @@ const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
   Petugas: ['id', 'nama', 'telefon', 'peranan', 'urutan', 'foto', 'avail', 'unit', 'kamera', 'status'],
   Tugasan: ['slot_id', 'slot', 'petugas_id', 'petugas_nama'],
-  Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa', 'ubah', 'ubah_oleh', 'ubah_masa', 'ubah_sebab', 'ubah_nota']
+  Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa', 'ubah', 'ubah_oleh', 'ubah_masa', 'ubah_sebab', 'ubah_nota', 'tiada_liputan', 'tiada_liputan_oleh', 'tiada_liputan_masa']
 };
 /* ubah tarikh/masa oleh admin di website Coverage — jadual: d=2;t0=08:00;t1=09:30 · ketibaan: date=2026-11-30;t=09:40 */
 const UBAH_J = /^d=([1-5]);t0=([01]\d|2[0-3]):([0-5]\d);t1=([01]\d|2[0-3]):([0-5]\d)$/;
@@ -103,6 +103,7 @@ function slotData_() {
       nota: r.nota ? { t: r.nota, by: r.nota_oleh, at: r.nota_masa } : null,
       tiada_publisiti: r.tiada_publisiti ? { by: r.tiada_publisiti_oleh, at: r.tiada_publisiti_masa } : null,
       priority: r.priority ? { by: r.priority_oleh, at: r.priority_masa } : null,
+      tiada_liputan: r.tiada_liputan ? { by: r.tiada_liputan_oleh, at: r.tiada_liputan_masa } : null, /* slot jadual: Tiada liputan */
       ubah: r.ubah ? { v: r.ubah, by: r.ubah_oleh, at: r.ubah_masa, r: r.ubah_sebab || '', n: r.ubah_nota || '' } : null
     };
   });
@@ -146,7 +147,7 @@ function setPin_(b) {
 }
 
 function tick_(b) {
-  if (!SLOT_RE.test(b.slot) || ['drive', 'publisiti', 'tiada_publisiti', 'priority'].indexOf(b.key) < 0) throw new Error('bad');
+  if (!SLOT_RE.test(b.slot) || ['drive', 'publisiti', 'tiada_publisiti', 'priority', 'tiada_liputan'].indexOf(b.key) < 0) throw new Error('bad');
   ensureHeader_('Status');
   const o = { slot: str_(b.label, 200) };
   o[b.key] = b.on ? '✓' : '';
