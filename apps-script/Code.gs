@@ -103,9 +103,10 @@ function slotData_() {
   });
   return { tugasan: tug, status: st };
 }
-function readAll_(haveRev, havePrev, haveArev, haveJrev) {
-  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV'), jrev = rev_('JREV');
-  const res = { ok: true, rev: rev, prev: prev, arev: arev, jrev: jrev };
+function readAll_(haveRev, havePrev, haveArev, haveJrev, haveFrev) {
+  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV'), jrev = rev_('JREV'), frev = rev_('FREV');
+  const res = { ok: true, rev: rev, prev: prev, arev: arev, jrev: jrev, frev: frev };
+  if (haveFrev != null && haveFrev !== frev && frev !== '0') res.fix = fixData_();
   if (haveArev !== arev && arev !== '0') res.arr = arrData_();
   if (haveJrev !== null && haveJrev !== jrev && jrev !== '0') res.jad = jadData_(); /* klien lama (tanpa jrev) tidak dihantar jadual */
   const cache = CacheService.getScriptCache();
@@ -217,7 +218,7 @@ function relabel_() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.a === 'all') {
-    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''), p.jrev == null ? null : String(p.jrev))); }
+    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''), p.jrev == null ? null : String(p.jrev), p.frev == null ? null : String(p.frev))); }
     catch (err) { return out_({ ok: false, err: String(err.message || err) }); }
   }
   return out_({ ok: true, app: 'SURYA 2026 Jadual Liputan API' });
@@ -238,6 +239,7 @@ function doPost(e) {
       case 'assign': requirePin_(b.pin); return out_(assign_(b.slots, b.ids, b.labels));
       case 'syncArr': return out_(syncArrLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
       case 'syncJad': return out_(syncJadLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
+      case 'syncFix': return out_(syncFixLimited_(b.by)); /* terbuka kepada semua — baca Fixtures SURYA26, had sekali seminit */
     }
     return out_({ ok: false, err: 'unknown' });
   } catch (err) {
@@ -837,3 +839,221 @@ function jadBuild_(grid, rkRows) {
   });
   return {list: list, issues: issues};
 }
+
+/* ---------------- fixtures: sync dari sistem SURYA26 (SEMS) ---------------- */
+function fixSheet_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName('Fixtures');
+  if (!sh) {
+    sh = ss.insertSheet('Fixtures');
+    sh.getRange('A:Z').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 5).setValues([['json', 'disegerak', 'oleh', 'ringkasan', 'json_sambungan']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function fixData_() {
+  const sh = fixSheet_();
+  if (sh.getLastRow() < 2) return null;
+  const v = sh.getRange(2, 1, 1, Math.max(5, sh.getLastColumn())).getValues()[0].map(String);
+  let list = [];
+  try { list = JSON.parse(v[0] + v.slice(4).join('')); } catch (e) { list = []; }
+  return { list: list, at: v[1], by: v[2], sum: v[3] };
+}
+function syncFixLimited_(by) {
+  const cache = CacheService.getScriptCache(), last = cache.get('fixSync');
+  if (last) { const o = JSON.parse(last); o.recent = true; return o; }
+  const r = syncFix_(by);
+  try { cache.put('fixSync', JSON.stringify(r), 60); } catch (e) {}
+  return r;
+}
+function syncFix_(by) {
+  const jar = {};
+  semsLogin_(jar);
+  const list = semsFixtures_(jar);
+  if (list.length < 10) throw new Error('Hanya ' + list.length + ' perlawanan ditemui dalam Fixtures SURYA26 — struktur halaman mungkin berubah. Data lama dikekalkan.');
+  /* pindah tugasan/status slot tambahan (x…) jika masa perlawanan berubah */
+  const nid = {}; list.forEach(function (f) { nid[semsXid_(f)] = f; });
+  const used = {}; rows_('Tugasan').concat(rows_('Status')).forEach(function (r) { used[r.slot_id] = 1; });
+  const moved = [];
+  Object.keys(used).forEach(function (old) {
+    const m = /^x([1-5])-(\d{4})-(.+)$/.exec(old); if (!m || nid[old]) return;
+    const to = Object.keys(nid).filter(function (id) { const k = /^x([1-5])-(\d{4})-(.+)$/.exec(id); return k[1] === m[1] && k[3] === m[3] && !used[id]; })[0];
+    if (!to) return;
+    const a = moveSlot_('Tugasan', old, to), b = moveSlot_('Status', old, to);
+    if (a || b) { used[to] = 1; moved.push(old + ' → ' + to); }
+  });
+  const at = now_(), json = JSON.stringify(list), chunks = [];
+  for (let i = 0; i < json.length; i += 45000) chunks.push(json.slice(i, i + 45000));
+  const sh = fixSheet_();
+  sh.getRange(2, 1, 1, Math.max(5, sh.getLastColumn())).clearContent();
+  const row = [chunks[0], at, str_(by || 'Admin', 60), list.length + ' perlawanan', chunks[1] || ''].concat(chunks.slice(2));
+  sh.getRange(2, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+  bump_('FREV');
+  if (moved.length) bump_('REV');
+  return { ok: true, n: list.length, at: at, moved: moved };
+}
+/* Jalankan dari editor untuk menyemak sambungan ke SURYA26 (kata laluan tidak dilog). */
+function semsDebug() {
+  const jar = {};
+  const pg = semsReq_(jar, SEMS_BASE + '/login');
+  const html = pg.text, formTag = (/<form\b[^>]*>/i.exec(html) || [''])[0];
+  Logger.log('login HTTP ' + pg.code + ' url ' + pg.url + ' | form: ' + formTag.replace(/value="[^"]*"/g, 'value="…"').slice(0, 300));
+  Logger.log('inputs: ' + (html.match(/<input\b[^>]*>/gi) || []).map(function (t) { return t.replace(/value="[^"]*"/g, 'value="…"'); }).join(' ').slice(0, 800));
+  Logger.log('livewire: ' + /livewire/i.test(html) + ' | wire:snapshot: ' + /wire:snapshot/.test(html) + ' | csrf meta: ' + /name="csrf-token"/.test(html) + ' | captcha: ' + /recaptcha|turnstile|hcaptcha/i.test(html));
+  const lg = semsLogin_(jar);
+  Logger.log('log masuk: ' + JSON.stringify(lg) + ' | kuki: ' + Object.keys(jar).join(', '));
+  const fx = semsFixtures_(jar);
+  Logger.log('fixtures: ' + fx.length + ' | contoh: ' + JSON.stringify(fx.slice(0, 2)));
+}
+/* ================= FIXTURES: sistem SURYA26 (SEMS) — surya26.sarawak.gov.my ================= */
+/* Log masuk dengan akaun dalam Script Properties: SEMS_EMAIL dan SEMS_PASSWORD (diisi sendiri oleh pemilik skrip).
+   Kata laluan tidak pernah dihantar ke website, tidak direkod dalam log dan tidak disimpan dalam Google Sheet. */
+const SEMS_BASE = 'https://surya26.sarawak.gov.my';
+const SEMS_VEN = [['padang-unimas', /padang\s*a\s*unimas/i], ['cascara', /cascara/i], ['kawada', /kawada/i], ['stadium-samarahan', /samarahan\s+indoor|tertutup/i],
+  ['reset', /\breset\b/i], ['extreme-tt', /extreme/i], ['pavilion', /pavill?ion/i], ['megalanes', /megalanes/i], ['picklepro', /picklepro/i],
+  ['golf', /samarahan\s+(country|golf)/i], ['centexs', /centexs/i], ['waterfront', /waterfront/i], ['wisma-melayu', /wisma\s+melayu/i]];
+const SEMS_MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12, dis: 12};
+
+function semsEnt_(s) {
+  return String(s).replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(Number(n)); }).replace(/&amp;/g, '&');
+}
+function semsLines_(h) {
+  return semsEnt_(String(h).replace(/<(script|style|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(div|p|li|h\d|tr|td)>/gi, '\n').replace(/<[^>]+>/g, ' '))
+    .split('\n').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(String);
+}
+function semsCookies_(jar, r) {
+  const h = r.getAllHeaders();
+  Object.keys(h).filter(function (k) { return k.toLowerCase() === 'set-cookie'; }).forEach(function (k) {
+    [].concat(h[k]).forEach(function (c) {
+      const m = /^\s*([^=;\s]+)=([^;]*)/.exec(c);
+      if (!m) return;
+      if (m[2] === '' || m[2] === 'deleted' || /expires=[^;]*1970/i.test(c)) delete jar[m[1]]; else jar[m[1]] = m[2];
+    });
+  });
+}
+function semsHdr_(r, name) {
+  const h = r.getAllHeaders(), k = Object.keys(h).filter(function (x) { return x.toLowerCase() === name.toLowerCase(); })[0];
+  const v = k ? h[k] : ''; return Array.isArray(v) ? v[0] : v;
+}
+function semsAbs_(u) { u = semsEnt_(u); return /^https?:/i.test(u) ? u : SEMS_BASE + (u.charAt(0) === '/' ? '' : '/') + u; }
+/* permintaan HTTP dengan kuki sesi; ikut redirect secara manual supaya kuki disimpan */
+function semsReq_(jar, url, opt) {
+  opt = opt || {};
+  const head = function (extra) {
+    const o = {'User-Agent': 'Mozilla/5.0 (compatible; JadualLiputanSURYA/1.0; Google Apps Script)', 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8'};
+    Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+    const ck = Object.keys(jar).map(function (k) { return k + '=' + jar[k]; }).join('; ');
+    if (ck) o.Cookie = ck;
+    return o;
+  };
+  const p = {method: opt.method || 'get', headers: head(opt.headers), followRedirects: false, muteHttpExceptions: true};
+  if (opt.payload != null) p.payload = opt.payload;
+  if (opt.contentType) p.contentType = opt.contentType;
+  let r = UrlFetchApp.fetch(url, p), hops = 0;
+  semsCookies_(jar, r);
+  while ([301, 302, 303, 307, 308].indexOf(r.getResponseCode()) >= 0 && hops++ < 6) {
+    const loc = semsHdr_(r, 'Location'); if (!loc) break;
+    url = semsAbs_(loc);
+    r = UrlFetchApp.fetch(url, {method: 'get', headers: head(), followRedirects: false, muteHttpExceptions: true});
+    semsCookies_(jar, r);
+  }
+  return {code: r.getResponseCode(), text: r.getContentText(), url: url};
+}
+function semsIsLogin_(r) { return /\/login(\?|$)/.test(r.url) || (/type="password"/i.test(r.text) && !/<tbody/i.test(r.text)); }
+/* log masuk: borang Laravel biasa atau komponen Livewire */
+function semsLogin_(jar) {
+  const pr = PropertiesService.getScriptProperties();
+  const email = pr.getProperty('SEMS_EMAIL') || '', pass = pr.getProperty('SEMS_PASSWORD') || '';
+  if (!email || !pass) throw new Error('Akaun SURYA26 belum ditetapkan. Pemilik skrip perlu isi SEMS_EMAIL dan SEMS_PASSWORD dalam Project Settings → Script Properties.');
+  const pg = semsReq_(jar, SEMS_BASE + '/login');
+  if (pg.code >= 500) throw new Error('Laman SURYA26 tidak dapat dibuka (HTTP ' + pg.code + ').');
+  if (!semsIsLogin_(pg)) return {mode: 'sesi'};
+  const html = pg.text;
+  const tok = semsEnt_((/<meta[^>]+name="csrf-token"[^>]+content="([^"]*)"/i.exec(html) || /<meta[^>]+content="([^"]*)"[^>]+name="csrf-token"/i.exec(html) || /name="_token"[^>]*value="([^"]*)"/i.exec(html) || [])[1] || '');
+  if (/g-recaptcha|cf-turnstile|h-captcha/i.test(html)) throw new Error('Laman log masuk SURYA26 menggunakan captcha — sync automatik tidak dapat log masuk.');
+  const fm = /<form\b[^>]*>[\s\S]*?<\/form>/i.exec(html), form = fm ? fm[0] : html, formTag = (/<form\b[^>]*>/i.exec(form) || [''])[0];
+  const wire = (/wire:submit(?:\.[\w.]+)?="([^"]+)"/i.exec(formTag) || [])[1];
+  if (wire) {
+    const snaps = []; html.replace(/wire:snapshot="([^"]+)"/g, function (m, s) { snaps.push(semsEnt_(s)); return m; });
+    const snap = snaps.filter(function (s) { return /login|auth|sign/i.test(s); })[0] || snaps[0];
+    if (!snap) throw new Error('Borang log masuk SURYA26 tidak dikenali (Livewire tanpa snapshot).');
+    const models = []; form.replace(/wire:model(?:\.[\w.]+)?="([^"]+)"/g, function (m, n) { models.push(n); return m; });
+    const fE = models.filter(function (n) { return /email|user|login/i.test(n); })[0] || 'email';
+    const fP = models.filter(function (n) { return /pass/i.test(n); })[0] || 'password';
+    const fR = models.filter(function (n) { return /remember/i.test(n); })[0];
+    const upd = {}; upd[fE] = email; upd[fP] = pass; if (fR) upd[fR] = true;
+    const uri = (/data-update-uri="([^"]+)"/i.exec(html) || [])[1] || '/livewire/update';
+    const res = semsReq_(jar, semsAbs_(uri), {method: 'post', contentType: 'application/json',
+      payload: JSON.stringify({_token: tok, components: [{snapshot: snap, updates: upd, calls: [{path: '', method: wire.replace(/\(.*$/, '').trim(), params: []}]}]}),
+      headers: {'X-Livewire': 'true', 'X-CSRF-TOKEN': tok, 'Accept': 'application/json', 'Referer': SEMS_BASE + '/login'}});
+    let redirect = '';
+    try { (JSON.parse(res.text).components || []).forEach(function (c) { const ef = c.effects || {}; if (ef.redirect) redirect = ef.redirect; }); } catch (e) {}
+    if (redirect) semsReq_(jar, semsAbs_(redirect));
+    return {mode: 'livewire', code: res.code};
+  }
+  const action = (/action="([^"]*)"/i.exec(formTag) || [])[1] || '/login';
+  const inputs = {}, hidden = {};
+  form.replace(/<input\b[^>]*>/gi, function (t) {
+    const n = (/name="([^"]+)"/i.exec(t) || [])[1], ty = ((/type="([^"]+)"/i.exec(t) || [])[1] || 'text').toLowerCase();
+    if (!n) return t;
+    inputs[n] = ty;
+    if (ty === 'hidden') hidden[n] = semsEnt_((/value="([^"]*)"/i.exec(t) || [])[1] || '');
+    return t;
+  });
+  const names = Object.keys(inputs);
+  const fE = names.filter(function (n) { return inputs[n] === 'email'; })[0] || names.filter(function (n) { return /email|user|login/i.test(n); })[0] || 'email';
+  const fP = names.filter(function (n) { return inputs[n] === 'password'; })[0] || 'password';
+  const payload = {}; Object.keys(hidden).forEach(function (k) { payload[k] = hidden[k]; });
+  if (!payload._token) payload._token = tok;
+  payload[fE] = email; payload[fP] = pass;
+  if (inputs.remember) payload.remember = 'on';
+  const res = semsReq_(jar, semsAbs_(action || '/login'), {method: 'post', payload: payload, headers: {'X-CSRF-TOKEN': tok, 'Referer': SEMS_BASE + '/login', 'Origin': SEMS_BASE}});
+  return {mode: 'borang', code: res.code};
+}
+/* satu baris jadual Fixtures → objek perlawanan */
+function semsRow_(cells) {
+  if (cells.length < 5) return null;
+  const txt = cells.map(function (c) { return c.join(' '); });
+  const no = Number((/\d+/.exec(txt[0]) || [])[0] || 0);
+  let teams = cells[1][0] || '', stage = cells[1].slice(1).join(' ');
+  if (!stage) { const m = /^(.*?)\s+((?:KESELURUHAN|\d+\s+SEBELAH|TERBUKA\s+BERPASUKAN)\b.*)$/i.exec(teams) || /^(.*?(?:\bvs\b\s+\S+(?:\s+(?!\S+\s*•)\S+)*?))\s+(\S+\s*•.*)$/.exec(teams); if (m) { teams = m[1]; stage = m[2]; } }
+  const s = jadSport_(txt[2]);
+  const dm = /(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/.exec(txt[3]), tm = /(\d{1,2}):(\d{2})/.exec(txt[3].replace(/\d{4}/, ''));
+  if (!s || !dm || !tm) return null;
+  const mon = SEMS_MON[dm[2].toLowerCase()], d = Number(dm[1]);
+  if (Number(dm[3]) !== 2026 || mon !== 12 || d < 1 || d > 5) return null;
+  let h = Number(tm[1]); if (/pm/i.test(txt[3]) && h < 12) h += 12; if (/am/i.test(txt[3]) && h === 12) h = 0;
+  const vn = txt[4].trim();
+  let v = ''; SEMS_VEN.forEach(function (x) { if (!v && x[1].test(vn)) v = x[0]; });
+  const st = stage.replace(/^(KESELURUHAN|\d+\s+SEBELAH)\s*•?\s*/i, '').replace(/^TERBUKA BERPASUKAN$/i, 'Terbuka berpasukan').trim();
+  return {no: no, d: d, s: s, t: jadP2_(h) + ':' + tm[2], teams: teams.trim(), st: st || stage.trim(), v: v || JAD_DEFV[s], vn: vn,
+    status: (txt[5] || '').trim(), result: (txt[6] || '').replace(/^[—-]$/, '').trim()};
+}
+function semsRows_(html) {
+  const tb = (/<tbody[^>]*>([\s\S]*?)<\/tbody>/i.exec(html) || [])[1] || '';
+  const out = [];
+  tb.split(/<tr\b/i).slice(1).forEach(function (tr) {
+    const cells = tr.split(/<td\b/i).slice(1).map(function (td) { return semsLines_(td.replace(/^[^>]*>/, '')); });
+    const r = semsRow_(cells);
+    if (r) out.push(r);
+  });
+  return out;
+}
+function semsFixtures_(jar) {
+  const all = [], seen = {};
+  for (let page = 1; page <= 8; page++) {
+    const r = semsReq_(jar, SEMS_BASE + '/fixtures?perPage=100' + (page > 1 ? '&page=' + page : ''));
+    if (semsIsLogin_(r)) throw new Error('Log masuk SURYA26 gagal — semak SEMS_EMAIL dan SEMS_PASSWORD dalam Script Properties.');
+    if (r.code >= 400) throw new Error('Halaman Fixtures SURYA26 tidak dapat dibuka (HTTP ' + r.code + ').');
+    const rows = semsRows_(r.text);
+    let fresh = 0;
+    rows.forEach(function (x) { const k = [x.d, x.t, x.s, x.teams, x.st].join('|'); if (!seen[k]) { seen[k] = 1; all.push(x); fresh++; } });
+    if (rows.length < 100 || !fresh) break;
+  }
+  return all;
+}
+/* id slot tambahan (perlawanan yang tiada dalam Summarised Week) — sama seperti dalam website */
+function semsXid_(f) { return ('x' + f.d + '-' + f.t.replace(':', '') + '-' + f.s + '-' + jadSlug_(f.st || String(f.no))).slice(0, 72); }
