@@ -378,6 +378,12 @@ dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .plist{display:flex;flex-direction:column;gap:4px;max-height:46dvh;overflow:auto}
 .plist>label{flex:none}
 .chk[hidden]{display:none!important}
+.plist label[hidden]{display:none!important}
+.asrch{position:relative;margin:2px 0 8px}
+.asrch svg{position:absolute;left:12px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--mut);pointer-events:none}
+.asrch input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;padding:0 12px 0 38px}
+.asrch input:focus{outline:2px solid color-mix(in srgb,var(--d2) 55%,transparent);outline-offset:1px}
+dialog h2:focus{outline:none}
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tgrid label[hidden]{display:none}
 input[type=time]{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;width:100%}
 #fTnow:empty{display:none}
@@ -595,10 +601,12 @@ footer ul{margin:6px 0 0;padding-left:20px}
 </form></dialog>
 
 <dialog id="dA"><form id="fA">
- <h2>Tetapkan petugas</h2>
+ <h2 tabindex="-1" autofocus>Tetapkan petugas</h2>
  <p class="note" id="fAwhat"></p>
  <p class="note">Boleh pilih lebih daripada seorang petugas. <b id="fAcnt"></b></p>
+ <div class="asrch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="fAq" type="search" placeholder="Cari nama petugas…" autocomplete="off" enterkeyhint="search" aria-label="Cari nama petugas"></div>
  <div class="plist" id="fAlist"></div>
+ <p class="note" id="fAnone" hidden>Tiada nama sepadan dengan carian.</p>
  <label class="chk"><input type="checkbox" id="fAall"><span id="fAallL"></span></label>
  <p class="err" id="fAerr"></p>
  <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fAsave">Simpan</button></div>
@@ -1331,6 +1339,7 @@ function openA(eid) {
   $('#fAallL').textContent = e.arr ? '' : `Guna untuk semua ${same.length} slot ${SP[e.s]} pada ${DAYS[e.d].h} ${e.d} Dis`;
   $('#fAall').closest('label').hidden = !!e.arr || same.length < 2 || !ids.length;
   $('#fAerr').textContent = ''; $('#fAsave').disabled = !ids.length;
+  $('#fAq').value = ''; aFilter(); $('#fAq').closest('.asrch').hidden = ids.length < 6;
   aCountSel();
   $('#dA').showModal();
 }
@@ -1834,8 +1843,31 @@ $('#v-kalendar').addEventListener('click', ev => {
 ['kArr', 'kEv', 'kPrep'].forEach(idn => $('#' + idn).addEventListener('change', ev => { kal[{kArr: 'arr', kEv: 'ev', kPrep: 'prep'}[idn]] = ev.target.checked; kSave(); renderKal(); }));
 $('#kCrew').addEventListener('change', ev => { kal.crew = ev.target.value; kSave(); renderKal(); });
 /* ---------- gambar petugas ---------- */
-function aCountSel() { const n = document.querySelectorAll('#fAlist input:checked').length; $('#fAcnt').textContent = n ? `${n} petugas dipilih` : 'Tiada petugas dipilih'; }
+function aCountSel() {
+  const ids = [...document.querySelectorAll('#fAlist input:checked')].map(i => i.value).filter(id => P[id]), n = ids.length;
+  const nm = ids.map(id => P[id].nama || 'Petugas'), lst = nm.slice(0, 3).join(', ') + (nm.length > 3 ? ` +${nm.length - 3}` : '');
+  $('#fAcnt').textContent = n ? `${n} petugas dipilih: ${lst}` : 'Tiada petugas dipilih';
+}
 $('#fAlist').addEventListener('change', aCountSel);
+/* carian nama dalam dialog Tetapkan petugas — tapis ikut nama, unit atau kamera (pilihan yang tersembunyi kekal dipilih) */
+const fold = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
+function aFilter() {
+  const words = fold($('#fAq').value).split(/\s+/).filter(Boolean); let shown = 0;
+  document.querySelectorAll('#fAlist > label').forEach(l => {
+    const id = l.querySelector('input').value, p = P[id] || {};
+    const hay = fold([p.nama, p.unit, p.kamera, p.peranan].join(' '));
+    const ok = !words.length || words.every(w => hay.includes(w));
+    l.hidden = !ok; if (ok) shown++;
+  });
+  $('#fAnone').hidden = !words.length || shown > 0;
+}
+$('#fAq').addEventListener('input', aFilter);
+$('#fAq').addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault(); /* jangan hantar borang */
+  const vis = [...document.querySelectorAll('#fAlist > label:not([hidden]) input')];
+  if (vis.length === 1) { vis[0].checked = !vis[0].checked; aCountSel(); $('#fAq').value = ''; aFilter(); }
+});
 const pBody = (pid, foto) => { const p = P[pid]; return {id: pid, nama: p.nama || '', telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), avail: p.avail || '', status: p.status === 'tak' ? 'tak' : '', foto, keepFoto: !foto}; };
 document.addEventListener('change', async ev => {
   const inp = ev.target.closest('input[data-photo]'); if (!inp || !isAdmin) return;
