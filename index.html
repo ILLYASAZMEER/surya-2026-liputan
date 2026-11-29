@@ -259,6 +259,8 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .arr .warn{margin-top:8px}
 .jsync{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}
 .jsync .dsub{margin:0;flex:1 1 320px}
+.ev .src{margin:8px 0 0;font-size:12px;color:var(--mut)}
+.syncres b.bad{color:light-dark(#b3261e,#ff8a80)}
 .syncres{margin:12px 0 4px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:14px;line-height:1.5}
 .syncres.bad{border-color:#d9534f;color:#b3261e}
 .syncres details{margin-top:6px}.syncres ul{margin:6px 0 0 18px}
@@ -434,7 +436,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
 <main>
  <section id="v-jadual" class="band" style="padding-top:20px">
   <div class="wrap">
-   <div class="jsync"><p class="dsub" id="jMeta"></p><button class="btn pri" id="jSync" type="button" title="Baca semula tab Summarised Week daripada Master Game Calendar">Sync dari Master Calendar</button></div>
+   <div class="jsync"><p class="dsub" id="jMeta"></p><button class="btn pri" id="jSync" type="button" title="Baca semula Master Game Calendar (tab Summarised Week) dan Fixtures SURYA26">Sync jadual</button></div>
    <div class="syncres" id="jSyncRes" hidden role="status"></div>
    <div class="sports" id="sports" role="group" aria-label="Pilih sukan"></div>
    <div class="filters">
@@ -525,7 +527,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
 
 <footer class="band">
  <div class="wrap">
-  <p style="margin:0">Sumber jadual: <b>SURYA_2026_Master_Game_Calendar V4 (latest)</b> — tab <b>Summarised Week</b>. Majlis rasmi, dan sukan yang langsung tiada dalam tab itu pada sesuatu tarikh, diambil daripada tab <b>Ringkasan Kejohanan</b> (ditanda pada kad slot). Acara yang berulang dalam tab itu (cth. Tenpin Bowling setiap jam) digabung menjadi satu blok masa; acara tanpa peringkat diberi peringkat daripada Ringkasan Kejohanan. Tab Summarised Week hanya menyenaraikan masa mula, jadi masa tamat ialah anggaran. Pasukan yang bertanding dipadankan daripada <b>Fixtures SURYA26 (SEMS)</b> (salinan 29/11/2026 13:31); perlawanan yang tiada dalam Summarised Week ditambah sebagai slot sendiri. Sesiapa boleh tekan <b>Sync dari Master Calendar</b> di tab Jadual untuk membaca versi terkini. Semua masa waktu Sarawak (GMT+8).</p>
+  <p style="margin:0">Sumber jadual: <b>SURYA_2026_Master_Game_Calendar V4 (latest)</b> — tab <b>Summarised Week</b>. Majlis rasmi, dan sukan yang langsung tiada dalam tab itu pada sesuatu tarikh, diambil daripada tab <b>Ringkasan Kejohanan</b> (ditanda pada kad slot). Acara yang berulang dalam tab itu (cth. Tenpin Bowling setiap jam) digabung menjadi satu blok masa; acara tanpa peringkat diberi peringkat daripada Ringkasan Kejohanan. Tab Summarised Week hanya menyenaraikan masa mula, jadi masa tamat ialah anggaran. Pasukan yang bertanding dipadankan daripada <b>Fixtures sistem SURYA26</b> (surya26.sarawak.gov.my); perlawanan yang tiada dalam Summarised Week ditambah sebagai slot sendiri. Butang <b>Sync jadual</b> membaca kedua-dua sumber terus. Setiap kad menyatakan sumbernya di bahagian bawah. Sesiapa boleh tekan <b>Sync dari Master Calendar</b> di tab Jadual untuk membaca versi terkini. Semua masa waktu Sarawak (GMT+8).</p>
   <details>
    <summary>Cara guna</summary>
    <ul>
@@ -636,8 +638,11 @@ const MAS = s => s === 'majlis' ? ['maskot/majlis-belang.webp', 'maskot/majlis-m
 const pair = s => `<span class="mpair">${MAS(s).map((u, i) => `<img src="${u}" alt="${i ? 'Mimi' : 'Belang'}" loading="lazy">`).join('')}</span>`;
 const SPV = {};
 /* ---------- padanan Fixtures SURYA26 (SEMS) → slot jadual ---------- */
-const FIX = (DATA.fixtures && Array.isArray(DATA.fixtures.list)) ? DATA.fixtures.list : [];
-const FIXNOTE = 'Tiada dalam Summarised Week — daripada Fixtures SURYA26 (SEMS)';
+let FIX = (DATA.fixtures && Array.isArray(DATA.fixtures.list)) ? DATA.fixtures.list : [];
+let fixMeta = DATA.fixtures ? {at: DATA.fixtures.at || '', by: '', copy: true} : null;
+const okFix = l => Array.isArray(l) ? l.filter(f => f && SP[f.s] && f.d >= 1 && f.d <= 5 && /^\d\d:\d\d$/.test(f.t)).map(f => ({no: Number(f.no) || 0, d: Number(f.d), s: f.s, t: f.t, teams: String(f.teams || ''), st: String(f.st || ''), v: String(f.v || ''), vn: String(f.vn || ''), status: String(f.status || ''), result: String(f.result || '')})) : [];
+const FIXNOTE = 'Tiada dalam Summarised Week';
+const JADRK = 'Tiada dalam Summarised Week — diambil daripada tab Ringkasan Kejohanan';
 const slugx = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const hasSwk = s => /\bsarawak\b/i.test(s);
 function attachFix() {
@@ -706,7 +711,8 @@ const st = {day: liveDay() || (Number.isInteger(saved.day) ? saved.day : 1), spo
 const open = new Set(), drafts = {};
 let P = {}, T = {}, C = {};
 let me = store.get('me', '') || '', pin = store.get('pin', '') || '';
-let isAdmin = !!pin, dbState = 'wait', rev = '', prev = '', arev = '', arrMeta = null, pending = 0, pPending = 0, jrev = '', jadMeta = null;
+let isAdmin = !!pin, dbState = 'wait', rev = '', prev = '', arev = '', arrMeta = null, pending = 0, pPending = 0, jrev = '', jadMeta = null, frev = '';
+{ const fc = store.get('fix', null); if (fc && fc.list && okFix(fc.list).length >= 10) { FIX = okFix(fc.list); fixMeta = fc.meta || fixMeta; frev = fc.frev || ''; deriveEv(); } }
 { const jc = store.get('jad', null); if (jc && jc.list && prepEv(jc.list)) { jadMeta = jc.meta || null; jrev = jc.jrev || ''; } }
 /* salinan terakhir (untuk dibuka tanpa internet dalam app) — tanpa gambar petugas supaya kecil */
 { const sn = store.get('snap', null); if (sn && sn.P && sn.T && sn.C) { P = sn.P; T = sn.T; C = sn.C; } }
@@ -727,7 +733,7 @@ let pulling = false;
 async function pull() {
   if (pulling) return; pulling = true;
   try {
-    const r = await fetch(`${API}?a=all&rev=${encodeURIComponent(rev)}&prev=${encodeURIComponent(prev)}&arev=${encodeURIComponent(arev)}&jrev=${encodeURIComponent(jrev)}&t=${Date.now()}`);
+    const r = await fetch(`${API}?a=all&rev=${encodeURIComponent(rev)}&prev=${encodeURIComponent(prev)}&arev=${encodeURIComponent(arev)}&jrev=${encodeURIComponent(jrev || '-')}&frev=${encodeURIComponent(frev || '-')}&t=${Date.now()}`);
     const j = await r.json();
     if (!j.ok) throw new Error(j.err || 'gagal');
     if (j.petugas && !pPending) { const o = {}; j.petugas.forEach(p => { if (p && p.id) o[p.id] = p; }); P = o; prev = j.prev; }
@@ -745,6 +751,10 @@ async function pull() {
       if (prepEv(j.jad.list)) { jadMeta = {at: j.jad.at, by: j.jad.by, mod: j.jad.mod}; evChanged = true; store.set('jad', {list: j.jad.list, meta: jadMeta, jrev: j.jrev}); }
       jrev = j.jrev;
     } else if (j.jrev) jrev = j.jrev;
+    if (j.fix && Array.isArray(j.fix.list) && okFix(j.fix.list).length >= 10) {
+      FIX = okFix(j.fix.list); fixMeta = {at: j.fix.at, by: j.fix.by}; frev = j.frev; deriveEv(); evChanged = true;
+      store.set('fix', {list: FIX, meta: fixMeta, frev});
+    } else if (j.frev) frev = j.frev;
     const changed = dbState !== 'ok' || j.petugas || j.tugasan || arrChanged || evChanged;
     if (j.petugas || j.tugasan) saveSnap();
     if (arrChanged) store.set('arr', {list: j.arr.list, meta: arrMeta, arev});
@@ -871,7 +881,9 @@ function card(e) {
   const badge = e.k === 'final' ? 'Akhir' : e.k === 'award' ? 'Hadiah' : e.k === 'majlis' ? 'Majlis' : '';
   const hasNote = (drafts[e.id] ?? (nota && nota.t) ?? '').trim();
   const f1 = fx1(e), ti = f1 ? f1.teams : e.ti;
-  const meta = [e.st !== e.ti ? e.st : '', f1 && !e.xfix && e.ti !== f1.teams ? e.ti : '', f1 && f1.st !== e.st ? f1.st : '', e.no, e.n].filter(Boolean).map(esc).join(' · ');
+  const meta = [e.st !== e.ti ? e.st : '', f1 && !e.xfix && e.ti !== f1.teams ? e.ti : '', f1 && f1.st !== e.st ? f1.st : '', e.no, e.n === JADRK || e.n === FIXNOTE ? '' : e.n].filter(Boolean).map(esc).join(' · ');
+  const src = e.xfix ? 'SURYA26 (Fixtures)' : e.n === JADRK ? 'Master Game Calendar — tab Ringkasan Kejohanan' : 'Master Game Calendar — tab Summarised Week';
+  const srcL = `<p class="src">Sumber: ${src}${e.fx.length && !e.xfix ? ' · pasukan: SURYA26 (Fixtures)' : ''}${e.xfix ? ' · tiada dalam Summarised Week' : ''}</p>`;
   const fxw = e.fx.length === 1 && e.fx[0].t !== e.t0 ? `<p class="warn"><b>Fixtures SURYA26:</b> mula ${esc(e.fx[0].t)}${f1 ? '' : ' · ' + esc(e.fx[0].teams)}</p>` : '';
   const fxl = e.fx.length > 1 || (e.fx.length === 1 && !f1) ? `<details class="fxd"${e.swk || e.fx.length <= 4 ? ' open' : ''}><summary>${e.fx.length} perlawanan (Fixtures SURYA26)${e.swk ? ' · <b class="swkt">JKR Sarawak bertanding</b>' : ''}</summary><ul class="ms fx">${e.fx.map(f => `<li class="${hasSwk(f.teams) ? 'swk-r' : ''}"><span>${esc(f.t)} · ${esc(f.st)}</span><b>${swkHtml(f.teams)}</b></li>`).join('')}</ul></details>` : '';
   return `<article class="ev ${e.k}${it.priority ? ' prio' : ''}" data-id="${e.id}" style="--sc:${SC[e.s]}">
@@ -879,7 +891,7 @@ function card(e) {
 <p class="venue">${esc(VN[e.v])}</p></div><img class="mas" src="${MAS(e.s)[e.mi]}" alt="Maskot ${e.mi ? 'Mimi' : 'Belang'} — ${esc(SP[e.s])}" loading="lazy"></div>
 <h3>${swkHtml(ti)}</h3>
 ${meta ? `<p class="meta">${meta}</p>` : ''}
-${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}${fxw}${fxl}
+${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}${fxw}${fxl}${srcL}
 ${e.m.length ? `<ul class="ms">${e.m.map(x => `<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b>${x[2] ? `<i>${esc(x[2])}</i>` : ''}</li>`).join('')}</ul>` : ''}
 <div class="ft"><div class="crew">${crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button>` : ''}</div>
 <button class="ckb" type="button" data-act="ck" aria-expanded="${isOpen}" aria-label="Status liputan"><span class="st dr${it.drive ? ' on' : ''}">Drive</span>${it.tiada_publisiti ? '<span class="st na">Tiada publisiti</span>' : `<span class="st pb${it.publisiti ? ' on' : ''}">Publisiti</span>`}${hasNote ? '<span class="nt">+ Nota</span>' : ''}</button></div>
@@ -1512,35 +1524,46 @@ $('#aSync').addEventListener('click', async () => {
 });
 /* ---------- jadual: sync dari Master Game Calendar ---------- */
 function renderJadMeta() {
-  $('#jMeta').innerHTML = `Jadual ikut <b>Master Game Calendar</b> (tab Summarised Week) · ` + (jadMeta && jadMeta.at
-    ? `<b>disegerak ${esc(jadMeta.at)}</b>${jadMeta.by ? ' oleh ' + esc(jadMeta.by) : ''} · fail dikemas kini ${esc(jadMeta.mod || '')}`
-    : `dikemas kini ${esc(DATA.jadUpdated || DATA.updated || '')}`) + `. Masa tamat ialah anggaran.`;
+  $('#jMeta').innerHTML = `Sesi &amp; masa: <b>Master Game Calendar</b> (tab Summarised Week) — ` + (jadMeta && jadMeta.at
+    ? `disegerak ${esc(jadMeta.at)}${jadMeta.by ? ' oleh ' + esc(jadMeta.by) : ''}`
+    : `dikemas kini ${esc(DATA.jadUpdated || DATA.updated || '')}`) + `.<br>Perlawanan &amp; pasukan: <b>SURYA26</b> (Fixtures) — ` + (fixMeta && fixMeta.at
+    ? `${fixMeta.copy ? 'salinan' : 'disegerak'} ${esc(fixMeta.at)}${fixMeta.by ? ' oleh ' + esc(fixMeta.by) : ''}` : 'belum disegerak') + `. Masa tamat ialah anggaran.`;
 }
 const jidTxt = id => {
   const e = EV.find(x => x.id === id); if (e) return `${DAYS[e.d].s} ${e.d} Dis ${e.t0} · ${SP[e.s]} ${e.ti}`;
-  const m = /^j([1-5])-(\d\d)(\d\d)-(.+)$/.exec(id); if (!m) return id;
+  const m = /^[jx]([1-5])-(\d\d)(\d\d)-(.+)$/.exec(id); if (!m) return id;
   const s = Object.keys(SP).find(k => m[4] === k || m[4].startsWith(k + '-'));
   return `${DAYS[m[1]].s} ${m[1]} Dis ${m[2]}:${m[3]} · ${s ? SP[s] + ' ' + m[4].slice(s.length + 1).replace(/-/g, ' ') : m[4]}`.trim();
 };
+const syncErr = (err, what) => {
+  const m = String((err && (err.code || err.message)) || '');
+  return err && err.code === 'busy' ? 'Pelayan sibuk. Cuba lagi sebentar.'
+    : err && err.code === 'unknown' ? `Sync ${what} belum diaktifkan pada pelayan.`
+    : /Script Properties|SURYA26|Fixtures/.test(m) ? m.slice(0, 300)
+    : /permission|kebenaran|authoriz|access|akses/i.test(m) ? `Skrip tiada akses kepada ${what}. Hubungi admin website.`
+    : 'gagal: ' + m.slice(0, 300);
+};
 $('#jSync').addEventListener('click', async () => {
-  const b = $('#jSync'), box = $('#jSyncRes');
-  b.disabled = true; b.textContent = 'Menyegerak…'; box.hidden = false; box.className = 'syncres'; box.textContent = 'Membaca tab Summarised Week daripada Master Game Calendar…';
-  try {
-    const r = await api({a: 'syncJad', by: me || (isAdmin ? 'Admin' : 'Pengguna')});
-    jrev = ''; rev = ''; await pull();
-    let h = (r.recent ? `Jadual baru sahaja disegerak pada ${esc(r.at)} — cuba lagi selepas seminit jika perlu.<br>` : '') + `<b>✓ ${r.n} slot</b> dimuatkan daripada Master Game Calendar (fail dikemas kini ${esc(r.mod)}).`;
+  const b = $('#jSync'), box = $('#jSyncRes'), by = me || (isAdmin ? 'Admin' : 'Pengguna');
+  b.disabled = true; b.textContent = 'Menyegerak…'; box.hidden = false; box.className = 'syncres'; box.textContent = 'Membaca Master Game Calendar dan Fixtures SURYA26…';
+  const out = [], [rj, rf] = await Promise.allSettled([api({a: 'syncJad', by}), api({a: 'syncFix', by})]);
+  if (rj.status === 'fulfilled') {
+    const r = rj.value;
+    let h = `<b>✓ Master Game Calendar:</b> ${r.n} slot (fail dikemas kini ${esc(r.mod)})` + (r.recent ? ' — baru sahaja disegerak, cuba lagi selepas seminit jika perlu' : '') + '.';
     if (r.moved && r.moved.length) h += `<br>Tugasan/status dipindah kerana masa slot berubah: ${r.moved.map(x => esc(x.split(' → ').map(jidTxt).join(' → '))).join('; ')}`;
     if (r.orphan && r.orphan.length) h += `<br><b>Perhatian:</b> ${r.orphan.length} tugasan/status untuk slot yang sudah tiada dalam Master Game Calendar (${r.orphan.map(x => esc(jidTxt(x))).join('; ')}) — sila tetapkan semula petugas.`;
     if (r.issues && r.issues.length) h += `<details><summary>${r.issues.length} baris tidak dapat dibaca</summary><ul>${r.issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
-    box.innerHTML = h; toast('Jadual disegerak');
-  } catch (err) {
-    const m = String((err && (err.code || err.message)) || '');
-    box.className = 'syncres bad';
-    box.textContent = err && err.code === 'busy' ? 'Pelayan sibuk. Cuba lagi sebentar.'
-      : /permission|kebenaran|authoriz|access|akses/i.test(m) ? 'Skrip tiada akses kepada fail Master Game Calendar. Hubungi admin website.'
-      : 'Sync gagal: ' + m.slice(0, 300);
-  }
-  b.disabled = false; b.textContent = 'Sync dari Master Calendar';
+    out.push(h);
+  } else out.push(`<b class="bad">✗ Master Game Calendar:</b> ${esc(syncErr(rj.reason, 'Master Game Calendar'))}`);
+  if (rf.status === 'fulfilled') {
+    const r = rf.value;
+    out.push(`<b>✓ SURYA26 Fixtures:</b> ${r.n} perlawanan` + (r.recent ? ' — baru sahaja disegerak, cuba lagi selepas seminit jika perlu' : '') + '.' + (r.moved && r.moved.length ? `<br>Tugasan dipindah kerana masa perlawanan berubah: ${r.moved.map(x => esc(x.split(' → ').map(jidTxt).join(' → '))).join('; ')}` : ''));
+  } else out.push(`<b class="bad">✗ SURYA26 Fixtures:</b> ${esc(syncErr(rf.reason, 'SURYA26'))}`);
+  jrev = ''; frev = ''; rev = ''; await pull();
+  box.className = 'syncres' + (rj.status === 'rejected' && rf.status === 'rejected' ? ' bad' : '');
+  box.innerHTML = out.join('<br>');
+  toast(rj.status === 'fulfilled' && rf.status === 'fulfilled' ? 'Jadual disegerak' : 'Sync selesai dengan ralat');
+  b.disabled = false; b.textContent = 'Sync jadual';
 });
 $('#aCopy').addEventListener('click', async () => {
   const txt = arrSummary();
