@@ -658,7 +658,18 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <p class="note" id="fPinNote">Masukkan PIN admin.</p>
  <label>PIN admin<input id="fPinIn" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label>
  <p class="err" id="fPinErr"></p>
- <div class="dacts"><button type="button" class="ghost danger sp-l" id="fPinOut" hidden>Keluar mod admin</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPinGo">Masuk</button></div>
+ <div class="dacts"><button type="button" class="ghost danger sp-l" id="fPinOut" hidden>Keluar mod admin</button><button type="button" class="ghost" id="fPinCh" hidden>Tukar PIN</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPinGo">Masuk</button></div>
+</form></dialog>
+
+<dialog id="dPinCh"><form id="fPC">
+ <h2 tabindex="-1" autofocus>Tukar PIN admin</h2>
+ <p class="note">PIN baharu terus berkuat kuasa untuk semua admin. Admin lain perlu masuk semula mod admin dengan PIN baharu.</p>
+ <label>PIN lama<input id="fPCold" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+ <label>PIN baharu (4–12 digit nombor)<input id="fPCnew" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label>
+ <label>Ulang PIN baharu<input id="fPCnew2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></label>
+ <label class="chk"><input type="checkbox" id="fPCshow"><span>Tunjuk PIN</span></label>
+ <p class="err" id="fPCerr"></p>
+ <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPCgo">Tukar PIN</button></div>
 </form></dialog>
 
 <div class="toast" id="toast" role="status"></div>
@@ -1211,7 +1222,7 @@ function saveMe(ev) {
 }
 function openPin() {
   $('#fPinIn').value = ''; $('#fPinErr').textContent = '';
-  $('#fPinOut').hidden = !isAdmin; $('#fPinGo').hidden = isAdmin; $('#fPinIn').closest('label').hidden = isAdmin;
+  $('#fPinOut').hidden = !isAdmin; $('#fPinCh').hidden = !isAdmin; $('#fPinGo').hidden = isAdmin; $('#fPinIn').closest('label').hidden = isAdmin;
   $('#fPinNote').textContent = isAdmin ? 'Mod admin aktif pada peranti ini.' : 'Masukkan PIN admin untuk menanda status liputan, menulis nota, mengisi petugas dan menetapkan tugasan.';
   $('#dPin').showModal();
 }
@@ -1476,6 +1487,33 @@ $('#adminBtn').addEventListener('click', openPin);
 $('#fMe').addEventListener('submit', saveMe);
 $('#fMeSel').addEventListener('change', () => { if ($('#fMeSel').value) $('#fMeTxt').value = ''; });
 $('#fPin').addEventListener('submit', savePin);
+/* tukar PIN admin dari website (perlu PIN lama) */
+function openPC() {
+  ['#fPCold', '#fPCnew', '#fPCnew2'].forEach(s => { $(s).value = ''; $(s).type = 'password'; });
+  $('#fPCshow').checked = false; $('#fPCerr').textContent = ''; $('#fPCgo').disabled = false;
+  $('#dPin').close(); $('#dPinCh').showModal();
+}
+async function savePC(ev) {
+  ev.preventDefault();
+  const o = $('#fPCold').value.trim(), n = $('#fPCnew').value.trim(), n2 = $('#fPCnew2').value.trim(), err = t => { $('#fPCerr').textContent = t; };
+  if (!o) return err('Masukkan PIN lama.');
+  if (!/^\d{4,12}$/.test(n)) return err('PIN baharu mesti 4 hingga 12 digit nombor.');
+  if (n !== n2) return err('PIN baharu dan ulangan tidak sama.');
+  if (n === o) return err('PIN baharu sama dengan PIN lama.');
+  $('#fPCgo').disabled = true; $('#fPCgo').textContent = 'Menukar…'; err('');
+  try {
+    await api({a: 'setPin', pin: o, np: n, by: me});
+    pin = n; isAdmin = true; store.set('pin', pin);
+    $('#dPinCh').close(); renderAll(); toast('PIN admin ditukar. Maklumkan PIN baharu kepada admin lain.');
+  } catch (x) {
+    const c = x && x.code;
+    err(c === 'pin' ? 'PIN lama tidak betul.' : c === 'locked' ? 'Terlalu banyak cubaan PIN. Cuba lagi selepas 10 minit.' : c === 'bad' ? 'PIN baharu mesti 4 hingga 12 digit nombor.' : c === 'unknown' ? 'Fungsi tukar PIN belum diaktifkan pada pelayan.' : 'Tidak dapat menukar PIN. Semak sambungan internet dan cuba lagi.');
+  }
+  $('#fPCgo').disabled = false; $('#fPCgo').textContent = 'Tukar PIN';
+}
+$('#fPinCh').addEventListener('click', openPC);
+$('#fPC').addEventListener('submit', savePC);
+$('#fPCshow').addEventListener('change', () => ['#fPCold', '#fPCnew', '#fPCnew2'].forEach(s => { $(s).type = $('#fPCshow').checked ? 'text' : 'password'; }));
 $('#fPinOut').addEventListener('click', () => { pin = ''; isAdmin = false; store.set('pin', null); $('#dPin').close(); renderAll(); toast('Keluar mod admin'); });
 $('#list').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b) return;

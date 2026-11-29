@@ -134,6 +134,16 @@ function checkPin_(pin) {
   return ok;
 }
 function requirePin_(pin) { if (!checkPin_(pin)) throw new Error('pin'); }
+/* tukar PIN admin dari website — perlu PIN lama; PIN baharu 4–12 digit */
+function setPin_(b) {
+  const np = String(b.np || '');
+  if (!/^\d{4,12}$/.test(np)) throw new Error('bad');
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('ADMIN_PIN', np);
+  props.setProperty('ADMIN_PIN_DIUBAH', str_(b.by, 60) + ' · ' + now_());
+  CacheService.getScriptCache().remove('pinfail');
+  return { ok: true };
+}
 
 function tick_(b) {
   if (!SLOT_RE.test(b.slot) || ['drive', 'publisiti', 'tiada_publisiti', 'priority'].indexOf(b.key) < 0) throw new Error('bad');
@@ -252,6 +262,7 @@ function doPost(e) {
       case 'tick': requirePin_(b.pin); return out_(tick_(b));
       case 'nota': requirePin_(b.pin); return out_(nota_(b));
       case 'pin': return out_({ ok: checkPin_(b.pin) });
+      case 'setPin': requirePin_(b.pin); return out_(setPin_(b));
       case 'savePetugas': requirePin_(b.pin); return out_(savePetugas_(b.p));
       case 'bulkPetugas': requirePin_(b.pin); return out_(bulkPetugas_(b.list));
       case 'delPetugas': requirePin_(b.pin); return out_(delPetugas_(b.id));
