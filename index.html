@@ -250,9 +250,14 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .syncres.bad{border-color:#d9534f;color:#b3261e}
 .syncres details{margin-top:6px}.syncres ul{margin:6px 0 0 18px}
 .aft .crew{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px}
-.nab{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;border:1px dashed var(--mut);color:var(--mut);font-size:14px;font-weight:600}
-.arr.nocov .at,.arr.nocov .ak b{color:var(--mut)}
-.lnk.nob.on{color:var(--mut)}
+.nab{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:#c62828;color:#fff;font-size:14px;font-weight:700}
+/* Tiada liputan: seluruh kad merah */
+.arr.nocov{background:color-mix(in srgb,#e53935 16%,transparent);border:1px solid color-mix(in srgb,#e53935 55%,transparent);border-left:6px solid #e53935;border-radius:12px;padding:12px 12px 12px 10px;margin:6px 0}
+.arr.nocov+.arr{border-top-color:transparent}
+.arr.nocov .at,.arr.nocov .ak b{color:light-dark(#c62828,#ff8a80)}
+.arr.nocov.past{opacity:.75}
+.lnk.nob.on{color:light-dark(#c62828,#ff8a80)}
+.atl b.no{color:light-dark(#c62828,#ff8a80)}
 .atl{font-size:14px}.atl b{color:var(--ink)}.atl b.ok{color:var(--c-drive)}.atl b.pend{color:var(--c-pub)}
 @media (max-width:600px){.arr{grid-template-columns:58px minmax(0,1fr);gap:4px 10px}.arr .at{font-size:17px}}
 /* kalendar */
@@ -276,10 +281,10 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .ki-arr{border-left-style:dashed;background:color-mix(in srgb,#5b6b7a 8%,var(--card))}
 .ki.prep{opacity:.65}
 .ki.fin{background:color-mix(in srgb,var(--sc) 10%,var(--card))}
-.ki.na{opacity:.55}.ki.na .kn{text-decoration:line-through}
+.ki.na{background:color-mix(in srgb,#e53935 20%,var(--card));border-color:color-mix(in srgb,#e53935 60%,transparent);border-left-color:#e53935}.ki.na .kt{color:light-dark(#c62828,#ff8a80)}
 .kpr{color:#c9971a}
 .kcrew{display:flex;gap:2px;margin-top:3px}.kcrew i{font:700 10px/18px var(--bf);font-style:normal;min-width:18px;height:18px;border-radius:9px;background:var(--d4);color:#fff;text-align:center;padding:0 3px}
-.kna{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:var(--mut);border:1px dashed var(--mut);border-radius:8px;padding:0 5px}
+.kna{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:#fff;background:#c62828;border-radius:8px;padding:0 6px}
 .kdh{font:700 18px/1.25 var(--hf);margin:6px 0 10px}
 .kearly{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;padding:8px;border:1px dashed var(--line);border-radius:12px}
 .kearly b{font-size:13px;color:var(--mut);margin-right:4px}.kearly .ki{width:auto;max-width:260px}
@@ -1354,7 +1359,7 @@ function renderArr() {
   if (sel.value !== acrew) sel.value = acrew;
   const dayL = ARR.filter(a => !aday || a.date === aday);
   const nA = dayL.filter(a => crewOf(a.id).length && !noCov(a.id)).length, nX = dayL.filter(a => noCov(a.id)).length;
-  $('#aCount').innerHTML = `${list.length} ketibaan · ${paxSum(list)} peserta · ${new Set(list.map(a => a.k)).size} kontinjen<br><span class="atl"><b class="ok">${nA}</b> ada petugas · <b>${nX}</b> tiada liputan · <b class="pend">${dayL.length - nA - nX}</b> belum ditetapkan</span>`;
+  $('#aCount').innerHTML = `${list.length} ketibaan · ${paxSum(list)} peserta · ${new Set(list.map(a => a.k)).size} kontinjen<br><span class="atl"><b class="ok">${nA}</b> ada petugas · <b class="no">${nX}</b> tiada liputan · <b class="pend">${dayL.length - nA - nX}</b> belum ditetapkan</span>`;
   let out = '', d0 = '';
   list.forEach(a => {
     if (a.date !== d0) {
