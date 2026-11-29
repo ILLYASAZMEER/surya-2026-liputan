@@ -312,7 +312,22 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .ckb .st.na{color:var(--mut);text-decoration:line-through;border-style:dashed}
 .ckb .st.na::before{display:none}
 .br small{font-weight:500;color:var(--mut)}
-.ptab{min-width:1080px}
+.ptab{min-width:1280px}
+.pst{display:inline-block;width:max-content;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-top:4px;border:1px solid transparent}
+.pst.ok{background:color-mix(in srgb,var(--c-drive) 18%,transparent);border-color:color-mix(in srgb,var(--c-drive) 45%,transparent)}
+.pst.tak{background:color-mix(in srgb,var(--d2) 16%,transparent);border-color:color-mix(in srgb,var(--d2) 45%,transparent)}
+.role .pst{margin:0 0 0 6px;vertical-align:1px}
+.pc.tak,.dc.tak{opacity:.72}
+.ptab tr.tak td:not(.stc){opacity:.6}
+.ptab td.stc{background:none;white-space:nowrap}
+.ptab td.stc select{min-width:9.6em;min-height:40px;font:600 14px var(--bf);border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 8px}
+.pcat{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pcat .lbl{font-weight:700;font-size:14px}
+.pcat .seg{align-self:auto}
+.pcat .seg button{min-height:40px;padding:0 14px;font-size:14px}
+.pcat .seg b{font-weight:800;margin-left:4px}
+.pst-m{display:none}
+@media (max-width:600px){.pst-m{display:block}.pst-m .pst{margin:2px 0 4px}.pcat .seg button{padding:0 10px;white-space:nowrap}.pcat{gap:6px}}
 .ptab td.no{background:none;color:var(--mut);font-weight:600;width:2em;text-align:right;padding-right:2px}
 .ptab td.nm{min-width:15em;white-space:normal;position:sticky;left:0;background:var(--bg);z-index:1}
 .ptab th:nth-child(2){left:0;z-index:2}
@@ -472,6 +487,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="adminBtn" type="button">Mod admin</button><button class="pri" id="addP" type="button" hidden>Tambah petugas</button><button class="btn" id="bulkP" type="button" hidden>Muat naik gambar petugas</button><input type="file" id="bulkIn" accept="image/*" multiple hidden></div>
    </div>
    <div class="notice" id="pNotice"></div>
+   <div class="pcat" id="pCat"></div>
    <div class="dsec" id="pAvail" style="margin-top:8px"></div>
    <div class="dsec"><h3 id="pCardsH">Kad petugas</h3></div>
    <div class="pgrid" id="pgrid" style="margin-top:12px"></div>
@@ -524,8 +540,9 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <datalist id="unitList"><option value="Komunikasi Korporat"><option value="Kejuruteraan Bangunan dan Struktur"><option value="Jambatan dan Struktur Sungai"><option value="Sumber Manusia"><option value="Penyelidikan dan Siasatan"><option value="Audit"><option value="JKR Bahagian Kuching"><option value="JKR Bahagian Samarahan"><option value="JKR Bahagian Miri"><option value="JKR Bahagian Sarikei"><option value="JKR Bahagian Mukah"><option value="JKR Bahagian Betong"><option value="JKR Bahagian Bintulu"><option value="JKR Bahagian Limbang"></datalist>
  <label>Kamera / peralatan<input id="fPkam" maxlength="120" placeholder="cth. Sony A7 IV + 24-70mm" autocomplete="off"></label>
  <label>Peranan<select id="fProle">
-  <option value="">— Belum ditetapkan —</option><option>Jurugambar</option><option>Jurukamera video</option><option>Penulis berita</option><option>Operator drone</option><option>Media sosial / posting</option><option>Penyelaras liputan</option><option>Atlet + Petugas</option><option>Lain-lain</option>
+  <option value="">— Belum ditetapkan —</option><option>Jurugambar</option><option>Jurukamera video</option><option>Penulis berita</option><option>Operator drone</option><option>Media sosial / posting</option><option>Penyelaras liputan</option><option>Lain-lain</option>
  </select></label>
+ <label>Status keseluruhan<select id="fPst"><option value="">Available</option><option value="tak">Tak available</option></select></label>
  <fieldset class="avf"><legend>Ketersediaan 1–5 Disember</legend><div id="fPavail"></div></fieldset>
  <p class="err" id="fPerr"></p>
  <div class="dacts"><button type="button" class="ghost danger sp-l" id="fPdel" hidden>Padam</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPsave">Simpan</button></div>
@@ -675,7 +692,7 @@ function fit(e, v) {
   if (v === 'pagi') return a < 780 ? (b <= 780 ? 'ok' : 'part') : 'no';
   return b > 780 ? (a >= 780 ? 'ok' : 'part') : 'no';
 }
-const FITL = {ok: ['Available', 'avs-ada'], part: ['Sebahagian masa', 'avs-pagi'], no: ['Tidak available', 'avs-tiada'], x: ['Ketersediaan belum diisi', 'avs-x']};
+const FITL = {ok: ['Available', 'avs-ada'], part: ['Sebahagian masa', 'avs-pagi'], no: ['Tidak available', 'avs-tiada'], x: ['Ketersediaan belum diisi', 'avs-x'], tak: ['Tak available (keseluruhan)', 'avs-tiada']};
 const dkey = e => e.dk || '2026-12-0' + e.d;
 function clashes(pid, e) {
   const a = mins(e.t0), b = mins(e.t1), k = dkey(e);
@@ -684,6 +701,11 @@ function clashes(pid, e) {
 const clashTxt = o => o.arr ? `Ketibaan ${o.k} ${o.t}` : `${SP[o.s]} ${o.no || ''} ${o.t0}–${o.t1}`;
 const unitLine = p => [p.unit, p.peranan].filter(Boolean).map(esc).join(' · ');
 const sortedP = () => Object.keys(P).sort((a, b) => (P[a].urutan || 0) - (P[b].urutan || 0) || String(P[a].nama).localeCompare(String(P[b].nama)));
+/* status keseluruhan petugas: '' = Available, 'tak' = Tak available */
+const isTak = id => !!(P[id] && P[id].status === 'tak');
+const stBadge = id => isTak(id) ? '<span class="pst tak">Tak available</span>' : '<span class="pst ok">Available</span>';
+const takBadge = id => isTak(id) ? ' <span class="pst tak">Tak available</span>' : '';
+let pFilt = '';
 function waLink(tel) {
   let d = String(tel || '').replace(/\D/g, '');
   if (!d) return '';
@@ -860,7 +882,7 @@ ${br('Ada petugas', r.a, r.n, '--c-crew')}${br('Gambar di Drive', r.dr, r.n, '--
   $('#dCrew').innerHTML = ids.length ? ids.map(id => {
     const p = P[id], list = base.filter(e => crewOf(e.id).includes(id)), r = tally(list), nx = nextFor(list);
     const per = [1, 2, 3, 4, 5].map(d => [d, list.filter(e => e.d === d).length]).filter(x => x[1]);
-    return `<div class="dc"><div class="hdr">${av(p, 48)}<div><h4>${esc(p.nama || 'Petugas')}</h4><div class="role">${unitLine(p)}</div></div></div>
+    return `<div class="dc${isTak(id) ? ' tak' : ''}"><div class="hdr">${av(p, 48)}<div><h4>${esc(p.nama || 'Petugas')}</h4><div class="role">${unitLine(p)}${takBadge(id)}</div></div></div>
 <div class="big"><b>${r.n}</b><span>slot ditetapkan</span></div>
 ${r.n ? br('Gambar di Drive', r.dr, r.n, '--c-drive') + br('Publisiti', r.pb, r.pn, '--c-pub') : '<p class="note">Belum ditetapkan pada mana-mana slot' + (st.day ? ' hari ini' : '') + '.</p>'}
 ${!st.day ? `<div class="avchips">${[1, 2, 3, 4, 5].map(d => { const v = availOf(id, d), n = list.filter(e => e.d === d).length; return `<span class="avs-${v || 'x'}" title="${esc(AVS[v])}">${DAYS[d].s} ${d}: ${n} slot</span>`; }).join('')}</div>` : `<div class="avchips"><span class="avs-${availOf(id, st.day) || 'x'}">${DAYS[st.day].s} ${st.day}: ${esc(AVS[availOf(id, st.day)])}</span></div>`}
@@ -880,27 +902,32 @@ function crewTable(ids) {
     }).join('');
     const inp = (f, ph, max) => isAdmin ? `<input data-pf="${f}" data-p="${esc(id)}" data-keep="${f}-${esc(id)}" value="${esc(p[f] || '')}" maxlength="${max}" placeholder="${ph}" aria-label="${f} ${esc(p.nama)}">` : (p[f] ? esc(p[f]) : '<span style="color:var(--mut)">—</span>');
     const face = isAdmin ? `<label class="avup sm" title="Tukar gambar ${esc(p.nama || '')}">${av(p, 40)}<span aria-hidden="true">📷</span><input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>` : av(p, 40);
-    return `<tr><td class="no">${i + 1}</td><td class="nm"><div class="nmw">${face}<div><b>${esc(p.nama || 'Petugas')}</b><small>${unitLine(p) || '&nbsp;'}</small>${isAdmin ? `<button class="lnk" type="button" data-act="editp" data-p="${esc(id)}">Sunting</button>` : ''}</div></div></td><td class="tf">${inp('telefon', '01x-xxx xxxx', 20)}</td><td class="tf">${inp('kamera', 'cth. Sony A7 IV + 24-70mm', 120)}</td>${cells}</tr>`;
+    const stc = isAdmin ? `<td class="stc"><select data-pst="${esc(id)}" data-keep="s-${esc(id)}" aria-label="Status keseluruhan ${esc(p.nama)}"><option value=""${isTak(id) ? '' : ' selected'}>Available</option><option value="tak"${isTak(id) ? ' selected' : ''}>Tak available</option></select></td>` : `<td class="stc">${stBadge(id)}</td>`;
+    return `<tr${isTak(id) ? ' class="tak"' : ''}><td class="no">${i + 1}</td><td class="nm"><div class="nmw">${face}<div><b>${esc(p.nama || 'Petugas')}</b><small>${unitLine(p) || '&nbsp;'}</small><span class="pst-m">${stBadge(id)}</span>${isAdmin ? `<button class="lnk" type="button" data-act="editp" data-p="${esc(id)}">Sunting</button>` : ''}</div></div></td>${stc}<td class="tf">${inp('telefon', '01x-xxx xxxx', 20)}</td><td class="tf">${inp('kamera', 'cth. Sony A7 IV + 24-70mm', 120)}</td>${cells}</tr>`;
   }).join('');
-  return `<h3>Senarai petugas: telefon, kamera &amp; ketersediaan</h3><p>${isAdmin ? 'Isi terus dalam jadual ini — setiap perubahan disimpan sendiri ke Google Sheet. Ketersediaan: Ada = sepanjang hari, Pagi = sebelum 1 ptg, Ptg/mlm = 1 ptg ke atas.' : 'Ketersediaan setiap petugas dan bilangan slot yang sudah ditetapkan setiap hari. Admin boleh mengemas kini dalam mod admin.'} <span id="ptSaved" class="saved">${esc(ptSavedText)}</span></p><div class="scroll"><table class="avtab ptab"><thead><tr><th>#</th><th>Petugas</th><th>Telefon</th><th>Kamera</th>${days.map(d => `<th>${DAYS[d].s} ${d} Dis</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<h3>Senarai petugas: telefon, kamera &amp; ketersediaan</h3><p>${isAdmin ? 'Isi terus dalam jadual ini — setiap perubahan disimpan sendiri ke Google Sheet. Status = ketersediaan keseluruhan sepanjang SURYA. Ketersediaan harian: Ada = sepanjang hari, Pagi = sebelum 1 ptg, Ptg/mlm = 1 ptg ke atas.' : 'Ketersediaan setiap petugas dan bilangan slot yang sudah ditetapkan setiap hari. Admin boleh mengemas kini dalam mod admin.'} <span id="ptSaved" class="saved">${esc(ptSavedText)}</span></p><div class="scroll"><table class="avtab ptab"><thead><tr><th>#</th><th>Petugas</th><th>Status</th><th>Telefon</th><th>Kamera</th>${days.map(d => `<th>${DAYS[d].s} ${d} Dis</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function renderCrew() {
   if (view() !== 'petugas') return;
-  const ids = sortedP();
+  const all = sortedP(), nTak = all.filter(isTak).length, nOk = all.length - nTak;
+  if (pFilt === 'tak' && !nTak) pFilt = '';
+  const ids = all.filter(id => !isTak(id)).concat(all.filter(isTak)).filter(id => !pFilt || (pFilt === 'tak') === isTak(id));
+  $('#pCat').innerHTML = all.length ? `<span class="lbl">Kategori:</span><div class="seg" role="group" aria-label="Tapis status petugas">${[['', 'Semua', all.length], ['ok', 'Available', nOk], ['tak', 'Tak available', nTak]].map(([k, l, n]) => `<button type="button" data-pfilt="${k}" aria-pressed="${pFilt === k}">${l} <b>${n}</b></button>`).join('')}</div>` : '';
   let h = ids.map(id => {
     const p = P[id], n = EV.filter(e => crewOf(e.id).includes(id)).length, wa = waLink(p.telefon);
-    return `<div class="pc"><div class="who">${isAdmin ? `<label class="avup" title="Tukar gambar ${esc(p.nama || '')}">${av(p, 64)}<span aria-hidden="true">📷</span><input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>` : av(p, 64)}<div><h3>${esc(p.nama || 'Petugas')}</h3><div class="role">${unitLine(p)}</div></div></div>
+    return `<div class="pc${isTak(id) ? ' tak' : ''}"><div class="who">${isAdmin ? `<label class="avup" title="Tukar gambar ${esc(p.nama || '')}">${av(p, 64)}<span aria-hidden="true">📷</span><input type="file" accept="image/*" data-photo="${esc(id)}" hidden></label>` : av(p, 64)}<div><h3>${esc(p.nama || 'Petugas')}</h3><div class="role">${unitLine(p)}</div>${stBadge(id)}</div></div>
 <p class="tel">${p.telefon ? esc(p.telefon) : '<span style="color:var(--mut)">Tiada no. telefon</span>'}</p>
 <p class="cam">Kamera: ${p.kamera ? `<b>${esc(p.kamera)}</b>` : '<span style="color:var(--mut)">belum diisi</span>'}</p>
 ${ARR.some(a => crewOf(a.id).includes(id)) ? `<p class="cam">Liputan ketibaan: <b>${ARR.filter(a => crewOf(a.id).includes(id)).length}</b> · <a href="#ketibaan" data-acrew="${esc(id)}">lihat</a></p>` : ''}
 <div class="avchips">${[1, 2, 3, 4, 5].map(d => { const v = availOf(id, d); return `<span class="avs-${v || 'x'}">${DAYS[d].s} ${d}: ${AVS[v]}</span>`; }).join('')}</div>
 <div class="acts">${wa ? `<a href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button type="button" data-act="view" data-p="${esc(id)}">Lihat tugasan (${n})</button>${isAdmin ? `<button type="button" data-act="editp" data-p="${esc(id)}">Sunting</button>` : ''}</div></div>`;
   }).join('');
-  const empties = ids.length ? 0 : 6;
+  const empties = all.length ? 0 : 6;
+  if (all.length && !ids.length) h = '<p class="note">Tiada petugas dalam kategori ini.</p>';
   for (let i = 0; i < empties; i++) h += `<div class="pc empty"><span class="sil"></span><b>Slot petugas kosong</b>${isAdmin ? '<button class="btn" type="button" data-act="newp">Isi slot ini</button>' : '<span style="font-size:14px">Akan diisi oleh admin</span>'}</div>`;
   keepFocus(() => {
     $('#pgrid').innerHTML = h;
-    $('#pAvail').innerHTML = ids.length ? crewTable(ids) : '';
+    $('#pAvail').innerHTML = all.length ? crewTable(ids) : '';
   });
   $('#addP').hidden = !isAdmin; $('#bulkP').hidden = !isAdmin || !ids.length;
   $('#adminBtn').textContent = isAdmin ? 'Mod admin: aktif' : 'Mod admin';
@@ -980,7 +1007,7 @@ function queuePSave(pid, delay) {
   pTimers[pid] = setTimeout(() => {
     delete pTimers[pid];
     const p = P[pid];
-    const body = {id: pid, nama: p.nama, telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), foto: '', keepFoto: true, avail: p.avail || ''};
+    const body = {id: pid, nama: p.nama, telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), foto: '', keepFoto: true, avail: p.avail || '', status: p.status === 'tak' ? 'tak' : ''};
     pQueue[pid] = (pQueue[pid] || Promise.resolve()).then(() => api({a: 'savePetugas', pin, p: body}))
       .then(() => { pPending--; if (!pPending) { savedNote('Disimpan ✓'); prev = ''; pull(); } })
       .catch(err => { pPending--; savedNote(''); toast(failMsg(err)); });
@@ -1034,6 +1061,7 @@ function openP(id) {
   $('#fPh').textContent = id ? 'Sunting petugas' : 'Tambah petugas';
   $('#fPnama').value = p.nama || ''; $('#fPtel').value = p.telefon || '';
   $('#fProle').value = p.peranan || '';
+  $('#fPst').value = p.status === 'tak' ? 'tak' : '';
   $('#fPunit').value = p.unit || '';
   $('#fPkam').value = p.kamera || '';
   const avl = parseAvail(p.avail);
@@ -1110,7 +1138,7 @@ async function saveP(ev) {
   try {
     const foto = pickedFile ? (typeof pickedFile === 'string' ? pickedFile : await shrink(pickedFile)) : '';
     const avail = [...document.querySelectorAll('#fPavail select')].filter(x => x.value).map(x => x.dataset.d + '=' + x.value).join(';');
-    const body = {id: pid, nama, telefon: $('#fPtel').value.trim(), peranan: $('#fProle').value, unit: $('#fPunit').value.trim(), kamera: $('#fPkam').value.trim(), urutan: prevP.urutan || Date.now(), foto, keepFoto: !pickedFile, avail};
+    const body = {id: pid, nama, telefon: $('#fPtel').value.trim(), peranan: $('#fProle').value, unit: $('#fPunit').value.trim(), kamera: $('#fPkam').value.trim(), urutan: prevP.urutan || Date.now(), foto, keepFoto: !pickedFile, avail, status: $('#fPst').value === 'tak' ? 'tak' : ''};
     await api({a: 'savePetugas', pin, p: body});
     P[pid] = Object.assign({}, body, {foto: foto || prevP.foto || ''});
     $('#dP').close(); renderAll(); toast(editing ? 'Petugas dikemas kini' : 'Petugas ditambah');
@@ -1135,9 +1163,9 @@ function openA(eid) {
   const ids = sortedP(), cur = crewOf(eid);
   const same = e.arr ? [] : EV.filter(x => x.d === e.d && x.s === e.s);
   $('#fAwhat').textContent = e.arr ? `Ketibaan · ${e.k}${e.f ? ' (' + e.f + ')' : ''} · ${adI(e.date).h} ${adI(e.date).d} ${adI(e.date).b}, ${e.t} · ${e.pax} peserta` : `${SP[e.s]} · ${e.ti} · ${DAYS[e.d].h} ${e.d} Dis, ${e.t0}–${e.t1}`;
-  const rank = {ok: 0, x: 1, part: 2, no: 3};
-  const rows = ids.map(id => ({id, f: fit(e, availOf(id, e.d)), c: clashes(id, e)})).sort((a, b) => (rank[a.f] + (a.c.length ? 0.5 : 0)) - (rank[b.f] + (b.c.length ? 0.5 : 0)));
-  $('#fAlist').innerHTML = ids.length ? rows.map(({id, f, c}) => `<label><input type="checkbox" value="${esc(id)}"${cur.includes(id) ? ' checked' : ''}>${av(P[id], 32)}<span><b>${esc(P[id].nama || 'Petugas')}</b> <span class="note">${unitLine(P[id])}${P[id].kamera ? ' · ' + esc(P[id].kamera) : ''}</span><br><span class="avb ${FITL[f][1]}">${FITL[f][0]}${availOf(id, e.d) ? ' · ' + esc(AVS[availOf(id, e.d)]) : ''}</span>${c.length ? `<small class="clash">Bertembung: ${c.slice(0, 2).map(o => esc(clashTxt(o))).join(', ')}${c.length > 2 ? ' +' + (c.length - 2) : ''}</small>` : ''}</span></label>`).join('') : '<p class="note">Belum ada petugas. Tambah petugas di tab Petugas dahulu.</p>';
+  const rank = {ok: 0, x: 1, part: 2, no: 3, tak: 4};
+  const rows = ids.map(id => ({id, f: isTak(id) ? 'tak' : fit(e, availOf(id, e.d)), c: clashes(id, e)})).sort((a, b) => (rank[a.f] + (a.c.length ? 0.5 : 0)) - (rank[b.f] + (b.c.length ? 0.5 : 0)));
+  $('#fAlist').innerHTML = ids.length ? rows.map(({id, f, c}) => `<label><input type="checkbox" value="${esc(id)}"${cur.includes(id) ? ' checked' : ''}>${av(P[id], 32)}<span><b>${esc(P[id].nama || 'Petugas')}</b> <span class="note">${unitLine(P[id])}${P[id].kamera ? ' · ' + esc(P[id].kamera) : ''}</span><br><span class="avb ${FITL[f][1]}">${FITL[f][0]}${f !== 'tak' && availOf(id, e.d) ? ' · ' + esc(AVS[availOf(id, e.d)]) : ''}</span>${c.length ? `<small class="clash">Bertembung: ${c.slice(0, 2).map(o => esc(clashTxt(o))).join(', ')}${c.length > 2 ? ' +' + (c.length - 2) : ''}</small>` : ''}</span></label>`).join('') : '<p class="note">Belum ada petugas. Tambah petugas di tab Petugas dahulu.</p>';
   $('#fAall').checked = false;
   $('#fAallL').textContent = e.arr ? '' : `Guna untuk semua ${same.length} slot ${SP[e.s]} pada ${DAYS[e.d].h} ${e.d} Dis`;
   $('#fAall').closest('label').hidden = same.length < 2 || !ids.length;
@@ -1231,6 +1259,16 @@ $('#pAvail').addEventListener('change', ev => {
   const pid = s2.dataset.avp; if (!P[pid]) return;
   setAvail(pid, s2.dataset.d, s2.value); s2.closest('td').className = 'avs-' + (s2.value || 'x');
   queuePSave(pid, 600);
+});
+$('#pAvail').addEventListener('change', ev => {
+  const s3 = ev.target.closest('select[data-pst]'); if (!s3 || !isAdmin) return;
+  const pid = s3.dataset.pst; if (!P[pid]) return;
+  P[pid] = Object.assign({}, P[pid], {status: s3.value === 'tak' ? 'tak' : ''});
+  queuePSave(pid, 300); renderCrew();
+});
+$('#pCat').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-pfilt]'); if (!b) return;
+  pFilt = b.dataset.pfilt; renderCrew();
 });
 $('#pAvail').addEventListener('input', ev => {
   const i = ev.target.closest('input[data-pf]'); if (!i || !isAdmin) return;
@@ -1497,7 +1535,7 @@ $('#kCrew').addEventListener('change', ev => { kal.crew = ev.target.value; kSave
 /* ---------- gambar petugas ---------- */
 function aCountSel() { const n = document.querySelectorAll('#fAlist input:checked').length; $('#fAcnt').textContent = n ? `${n} petugas dipilih` : 'Tiada petugas dipilih'; }
 $('#fAlist').addEventListener('change', aCountSel);
-const pBody = (pid, foto) => { const p = P[pid]; return {id: pid, nama: p.nama || '', telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), avail: p.avail || '', foto, keepFoto: !foto}; };
+const pBody = (pid, foto) => { const p = P[pid]; return {id: pid, nama: p.nama || '', telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), avail: p.avail || '', status: p.status === 'tak' ? 'tak' : '', foto, keepFoto: !foto}; };
 document.addEventListener('change', async ev => {
   const inp = ev.target.closest('input[data-photo]'); if (!inp || !isAdmin) return;
   const pid = inp.dataset.photo, f = inp.files && inp.files[0]; inp.value = ''; if (!f || !P[pid]) return;
