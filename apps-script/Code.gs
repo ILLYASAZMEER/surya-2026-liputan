@@ -231,7 +231,7 @@ function doPost(e) {
       case 'bulkPetugas': requirePin_(b.pin); return out_(bulkPetugas_(b.list));
       case 'delPetugas': requirePin_(b.pin); return out_(delPetugas_(b.id));
       case 'assign': requirePin_(b.pin); return out_(assign_(b.slots, b.ids, b.labels));
-      case 'syncArr': requirePin_(b.pin); return out_(syncArr_(b.by));
+      case 'syncArr': return out_(syncArrLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
     }
     return out_({ ok: false, err: 'unknown' });
   } catch (err) {
@@ -269,6 +269,13 @@ function moveSlot_(name, from, to) {
   if (row < 0 || findRow_(name, to) > 0) return false;
   sheet_(name).getRange(row, 1).setNumberFormat('@').setValue(to);
   return true;
+}
+function syncArrLimited_(by) {
+  const cache = CacheService.getScriptCache(), last = cache.get('arrSync');
+  if (last) { const o = JSON.parse(last); o.recent = true; return o; }
+  const r = syncArr_(by);
+  try { cache.put('arrSync', JSON.stringify(r), 60); } catch (e) {}
+  return r;
 }
 function syncArr_(by) {
   const file = DriveApp.getFileById(trackerId_());
