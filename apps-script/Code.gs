@@ -13,7 +13,7 @@ const TRACKER_ID = '1LF_vh6iH4Neonb03dem6qecFUjv_iTDd'; /* MASTER TRACKER_ACCOMO
 const SLOT_RE = /^[\w-]{1,80}$/;
 const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
-  Petugas: ['id', 'nama', 'telefon', 'peranan', 'urutan', 'foto', 'avail', 'unit', 'kamera'],
+  Petugas: ['id', 'nama', 'telefon', 'peranan', 'urutan', 'foto', 'avail', 'unit', 'kamera', 'status'],
   Tugasan: ['slot_id', 'slot', 'petugas_id', 'petugas_nama'],
   Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa']
 };
@@ -84,7 +84,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 /* ---------------- read ---------------- */
 function petugasData_() {
   return rows_('Petugas').map(function (r) {
-    return { id: r.id, nama: r.nama, telefon: r.telefon, peranan: r.peranan, urutan: Number(r.urutan) || 0, foto: /^data:image\/(jpeg|png|webp);base64,/.test(r.foto) ? r.foto : '', avail: r.avail || '', unit: r.unit || '', kamera: r.kamera || '' };
+    return { id: r.id, nama: r.nama, telefon: r.telefon, peranan: r.peranan, urutan: Number(r.urutan) || 0, foto: /^data:image\/(jpeg|png|webp);base64,/.test(r.foto) ? r.foto : '', avail: r.avail || '', unit: r.unit || '', kamera: r.kamera || '', status: r.status === 'tak' ? 'tak' : '' };
   });
 }
 function slotData_() {
@@ -159,7 +159,9 @@ function putPetugas_(p) {
   const foto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.foto || '') && p.foto.length <= 48000 ? p.foto : '';
   const keep = !foto && p.keepFoto ? (rows_('Petugas').filter(function (r) { return r.id === p.id; })[0] || {}).foto || '' : '';
   const avail = /^([1-5]=(ada|pagi|petang|tiada)?;?){0,5}$/.test(p.avail || '') ? String(p.avail || '') : '';
-  upsert_('Petugas', p.id, { nama: str_(p.nama, 80), telefon: str_(p.telefon, 20), peranan: str_(p.peranan, 40), urutan: String(Number(p.urutan) || Date.now()), foto: foto || keep, avail: avail, unit: str_(p.unit, 80), kamera: str_(p.kamera, 120) });
+  const o = { nama: str_(p.nama, 80), telefon: str_(p.telefon, 20), peranan: str_(p.peranan, 40), urutan: String(Number(p.urutan) || Date.now()), foto: foto || keep, avail: avail, unit: str_(p.unit, 80), kamera: str_(p.kamera, 120) };
+  if (p.status !== undefined) o.status = p.status === 'tak' ? 'tak' : ''; // status keseluruhan: '' = Available, 'tak' = Tak available
+  upsert_('Petugas', p.id, o);
 }
 function savePetugas_(p) {
   ensurePetugasHeader_();
