@@ -10,6 +10,8 @@
 
 const TZ = 'Asia/Kuching';
 const TRACKER_ID = '1LF_vh6iH4Neonb03dem6qecFUjv_iTDd'; /* MASTER TRACKER_ACCOMODATION FOR SURYA 2026.xlsx (Google Drive) */
+const CAL_ID = '1oCk8kpTn8oA915lK4tl7YkPQ1TXjOWmD-f6Y7wsK0cw'; /* SURYA_2026_Master_Game_Calendar V4 (latest) (Google Sheet) */
+const CAL_GID = 875702125; /* tab "Summarised Week" */
 const SLOT_RE = /^[\w-]{1,80}$/;
 const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
@@ -101,10 +103,11 @@ function slotData_() {
   });
   return { tugasan: tug, status: st };
 }
-function readAll_(haveRev, havePrev, haveArev) {
-  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV');
-  const res = { ok: true, rev: rev, prev: prev, arev: arev };
+function readAll_(haveRev, havePrev, haveArev, haveJrev) {
+  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV'), jrev = rev_('JREV');
+  const res = { ok: true, rev: rev, prev: prev, arev: arev, jrev: jrev };
   if (haveArev !== arev && arev !== '0') res.arr = arrData_();
+  if (haveJrev !== null && haveJrev !== jrev && jrev !== '0') res.jad = jadData_(); /* klien lama (tanpa jrev) tidak dihantar jadual */
   const cache = CacheService.getScriptCache();
   if (haveRev !== rev) {
     let d = cache.get('d' + rev);
@@ -214,7 +217,7 @@ function relabel_() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.a === 'all') {
-    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''))); }
+    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''), p.jrev == null ? null : String(p.jrev))); }
     catch (err) { return out_({ ok: false, err: String(err.message || err) }); }
   }
   return out_({ ok: true, app: 'SURYA 2026 Jadual Liputan API' });
@@ -234,6 +237,7 @@ function doPost(e) {
       case 'delPetugas': requirePin_(b.pin); return out_(delPetugas_(b.id));
       case 'assign': requirePin_(b.pin); return out_(assign_(b.slots, b.ids, b.labels));
       case 'syncArr': return out_(syncArrLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
+      case 'syncJad': return out_(syncJadLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
     }
     return out_({ ok: false, err: 'unknown' });
   } catch (err) {
@@ -562,6 +566,274 @@ function arrBuild_(wb) {
     if (minor.length) notes.push('Tab zon: ' + arrJoin_(minor));
     if (diffs.length) notes.push('Tab zon berbeza: ' + arrJoin_(diffs) + (uNotes.length ? '. Catatan zon: ' + uNotes.filter(function (d, i, a) { return a.indexOf(d) === i; }).join(' / ') : '') + (confirm ? ' — sila sahkan' : ''));
     return {id: 'arr-' + g.date.replace(/-/g, '') + '-' + g.t.replace(':', '') + '-' + arrSlug_(k), date: g.date, t: g.t, k: k, s: g.s, pax: g.pax, f: g.fl.join(' / '), n: notes.join('. ')};
+  });
+  return {list: list, issues: issues};
+}
+
+/* ---------------- jadual: sync dari Master Game Calendar (tab Summarised Week) ---------------- */
+function calId_() { return PropertiesService.getScriptProperties().getProperty('CAL_ID') || CAL_ID; }
+function jadSheet_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName('Jadual');
+  if (!sh) {
+    sh = ss.insertSheet('Jadual');
+    sh.getRange('A:Z').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 7).setValues([['json', 'disegerak', 'oleh', 'sumber_dikemas_kini', 'isu', 'ringkasan', 'json_sambungan']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function jadData_() {
+  const sh = jadSheet_();
+  if (sh.getLastRow() < 2) return null;
+  const v = sh.getRange(2, 1, 1, Math.max(7, sh.getLastColumn())).getValues()[0].map(String);
+  let list = [];
+  try { list = JSON.parse(v[0] + v.slice(6).join('')); } catch (e) { list = []; }
+  return { list: list, at: v[1], by: v[2], mod: v[3], issues: v[4] ? v[4].split('\n') : [] };
+}
+function syncJadLimited_(by) {
+  const cache = CacheService.getScriptCache(), last = cache.get('jadSync');
+  if (last) { const o = JSON.parse(last); o.recent = true; return o; }
+  const r = syncJad_(by);
+  try { cache.put('jadSync', JSON.stringify(r), 60); } catch (e) {}
+  return r;
+}
+/* id jadual: j{hari}-{HHMM}-{sukan}-{label} */
+function jadKey_(id) {
+  const m = /^j([1-5])-(\d{4})-(.+)$/.exec(id); if (!m) return null;
+  const s = Object.keys(JAD_DEFV).filter(function (k) { return m[3] === k || m[3].indexOf(k + '-') === 0; })[0];
+  return s ? { d: m[1], t: Number(m[2].slice(0, 2)) * 60 + Number(m[2].slice(2)), s: s, l: m[3].slice(s.length + 1) } : null;
+}
+function syncJad_(by) {
+  const ss = SpreadsheetApp.openById(calId_());
+  const sw = ss.getSheets().filter(function (x) { return x.getSheetId() === CAL_GID; })[0] || ss.getSheetByName('Summarised Week');
+  if (!sw) throw new Error('Tab "Summarised Week" tidak ditemui dalam Master Game Calendar.');
+  const rk = ss.getSheetByName('Ringkasan Kejohanan');
+  const res = jadBuild_(sw.getDataRange().getDisplayValues(), rk ? rk.getDataRange().getDisplayValues() : []);
+  if (res.list.length < 20) throw new Error('Hanya ' + res.list.length + ' slot ditemui — struktur tab Summarised Week mungkin berubah. Jadual lama dikekalkan.');
+  /* pindah tugasan/status slot yang masanya berubah (hari, sukan & acara sama) */
+  const ids = {}; res.list.forEach(function (e) { ids[e.id] = e; });
+  const used = {}; rows_('Tugasan').concat(rows_('Status')).forEach(function (r) { used[r.slot_id] = 1; });
+  const moved = [], orphan = [];
+  Object.keys(used).forEach(function (old) {
+    if (ids[old]) return;
+    const k = jadKey_(old); if (!k) return;
+    const free = res.list.filter(function (e) { const x = jadKey_(e.id); return x && !used[e.id] && x.d === k.d && x.s === k.s; });
+    let cands = free.filter(function (e) { return jadKey_(e.id).l === k.l; });
+    if (!cands.length) cands = free.filter(function (e) { return jadKey_(e.id).t === k.t; });
+    cands.sort(function (a, b) { return Math.abs(jadKey_(a.id).t - k.t) - Math.abs(jadKey_(b.id).t - k.t); });
+    const to = cands[0];
+    if (!to) { orphan.push(old); return; }
+    const a = moveSlot_('Tugasan', old, to.id), b = moveSlot_('Status', old, to.id);
+    if (a || b) { used[to.id] = 1; moved.push(old + ' → ' + to.id); } else orphan.push(old);
+  });
+  const at = now_(), mod = Utilities.formatDate(DriveApp.getFileById(calId_()).getLastUpdated(), TZ, 'd/M/yyyy HH:mm');
+  const json = JSON.stringify(res.list), chunks = [];
+  for (let i = 0; i < json.length; i += 45000) chunks.push(json.slice(i, i + 45000));
+  const sh = jadSheet_();
+  sh.getRange(2, 1, 1, Math.max(7, sh.getLastColumn())).clearContent();
+  const row = [chunks[0], at, str_(by || 'Admin', 60), mod, res.issues.join('\n'), res.list.length + ' slot', chunks.slice(1).join('') ? chunks[1] : ''].concat(chunks.slice(2));
+  sh.getRange(2, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+  bump_('JREV');
+  if (moved.length) bump_('REV');
+  return { ok: true, n: res.list.length, at: at, mod: mod, issues: res.issues, moved: moved, orphan: orphan };
+}
+/* ================= JADUAL: baca tab "Summarised Week" (Master Game Calendar) ================= */
+/* Grid: lajur A = masa mula, lajur B–F = 1–5 Dis (Selasa–Sabtu). Setiap sel boleh ada beberapa acara (baris baharu).
+   Acara yang sama berulang (cth. Tenpin setiap jam) digabung menjadi satu blok masa.
+   Tambahan daripada tab "Ringkasan Kejohanan": Majlis rasmi, dan sukan yang langsung tiada dalam Summarised Week pada tarikh itu. */
+const JAD_SPORTS = [
+  ['bola-sepak', /bola\s*sepak|padang\s+cascara/i],
+  ['bola-tampar', /bola\s*tampar/i],
+  ['bola-jaring', /bola\s*jaring|netball/i],
+  ['badminton', /badminton/i],
+  ['ping-pong', /ping\s*-?\s*pong|table\s+tennis/i],
+  ['tenpin', /tenpin|bowling/i],
+  ['dart', /\bdart/i],
+  ['pickleball', /pickle\s*ball/i],
+  ['golf', /\bgolf\b/i],
+  ['esport', /\be-?\s?sports?\b|double\s*elim/i],
+  ['majlis', /^\s*majlis/i]
+];
+/* nama sukan yang dibuang daripada label (venue dibuang berasingan) */
+const JAD_SNAME = {'bola-sepak': /\bbola\s*sepak\b/ig, 'bola-tampar': /\bbola\s*tampar\b/ig, 'bola-jaring': /\bbola\s*jaring\b/ig, 'badminton': /\bbadminton\b/ig,
+  'ping-pong': /\bping\s*-?\s*pong\b/ig, 'tenpin': /\btenpin(\s+bowling)?\b/ig, 'dart': /\bdart\b/ig, 'pickleball': /\bpickle\s*ball\b/ig, 'golf': /\bgolf\b/ig,
+  'esport': /\be-?\s?sports?\b/ig, 'majlis': /$^/g};
+const JAD_VENUES = [
+  ['padang-unimas', /padang\s*a\s*unimas(,?\s*(kota\s+)?samarahan)?/i],
+  ['cascara', /cascara\s+arena(,?\s*kuching)?/i],
+  ['kawada', /stadium\s+datuk\s+kawada(,?\s*kuching)?/i],
+  ['stadium-samarahan', /stadium\s+tertutup(\s+kota)?\s+samarahan/i],
+  ['reset', /\breset\s+spr?o?r?t?s?\s*(plex|complex)(,\s*batu\s+kawa)?(,\s*kuching)?/i],
+  ['extreme-tt', /extreme\s+table\s+tennis(\s+professional)?\s+centre(,?\s*kuching)?/i],
+  ['pavilion', /student\s+pavill?ion(,?\s*unimas)?(,?\s*samarahan)?/i],
+  ['megalanes', /megalanes(\s+sarawak)?(,?\s*batu\s+kawa)?(,?\s*kuching)?/i],
+  ['picklepro', /picklepro(\s+reserve)?(,?\s*kuching)?/i],
+  ['golf', /samarahan\s+golf\s+club/i],
+  ['centexs', /centexs(\s+santubong)?(,?\s*kuching)?/i],
+  ['waterfront', /waterfront(,?\s*kuching)?/i],
+  ['wisma-melayu', /wisma\s+melayu(,?\s*petra\s+jaya)?(,?\s*kuching)?/i]
+];
+const JAD_DEFV = {'bola-sepak': 'cascara', 'bola-tampar': 'kawada', 'bola-jaring': 'stadium-samarahan', 'badminton': 'reset', 'ping-pong': 'extreme-tt',
+  'dart': 'pavilion', 'tenpin': 'megalanes', 'pickleball': 'picklepro', 'golf': 'golf', 'esport': 'centexs', 'majlis': 'waterfront'};
+const JAD_DUR = {'bola-sepak': 90, 'bola-jaring': 40, 'esport': 90};
+const JAD_TYPO = [[/\bpentandingan\b/ig, 'Pertandingan'], [/\bperlawatan\b/ig, 'Perlawanan'], [/^3\s*\/\s*4$/, 'Penentuan tempat ke-3 & 4'], [/^bermula$/i, 'Perlawanan bermula']];
+const JAD_SKIP = /\b(rest|lunch\s*break|rehat)\b/i;
+const JAD_NOTE_RK = 'Tiada dalam Summarised Week — diambil daripada tab Ringkasan Kejohanan';
+
+function jadP2_(x) { return (x < 10 ? '0' : '') + x; }
+function jadHM_(m) { m = Math.max(0, Math.min(1439, m)); return jadP2_(Math.floor(m / 60)) + ':' + jadP2_(m % 60); }
+function jadMin_(t) { const p = String(t).split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function jadSlug_(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+function jadTime_(s) { const m = /^\s*(\d{1,2})[:.](\d{2})\s*$/.exec(String(s || '')); return m && Number(m[1]) < 24 ? jadP2_(Number(m[1])) + ':' + m[2] : null; }
+function jadSport_(t) { for (let i = 0; i < JAD_SPORTS.length; i++) if (JAD_SPORTS[i][1].test(t)) return JAD_SPORTS[i][0]; return null; }
+function jadKind_(s, t) {
+  if (s === 'majlis') return 'majlis';
+  if (/pengujian|pendaftaran|taklimat|technical|persediaan|latihan|mesyuarat|test\s*lane|checking/i.test(t)) return 'prep';
+  if (/hadiah|prize|closing|penutupan/i.test(t)) return 'award';
+  if (/\b(grand\s+)?final\b|\bakhir\b/i.test(t) && !/semi|separuh|suku|quarter/i.test(t)) return 'final';
+  return 'match';
+}
+function jadTidy_(t) {
+  JAD_TYPO.forEach(function (x) { t = t.replace(x[0], x[1]); });
+  t = t.replace(/\[([^\]]*)\]?/g, '$1').replace(/\]/g, '').replace(/\(\s*-?\s*\)/g, '').replace(/\s+/g, ' ');
+  t = t.replace(/^[\s\-–:,.;]+|[\s\-–:,.;]+$/g, '');
+  if (/^\(.*\)$/.test(t) && t.indexOf(')') === t.length - 1) t = t.slice(1, -1).trim();
+  JAD_TYPO.forEach(function (x) { t = t.replace(x[0], x[1]); });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+/* satu baris teks → {s, v, label, k, t0o (masa mula dibetulkan)} */
+function jadItem_(raw) {
+  let t = String(raw).replace(/\s+/g, ' ').trim();
+  const s = jadSport_(t);
+  if (!s) return null;
+  let v = '';
+  JAD_VENUES.forEach(function (x) { if (!v && x[1].test(t)) v = x[0]; t = t.replace(x[1], ' '); });
+  t = t.replace(/\bdi\s+dewan(\s+badminton)?\s+unimas(,?\s*kota\s+samarahan)?/ig, ' ').replace(/\bdi\s*(?=[,)\-]|$)/ig, ' ');
+  let t0o = null;
+  t = t.replace(/\(?\s*start(s)?\s+at\s+(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*\)?/i, function (m, a, h, mi, ap) {
+    h = Number(h); if (ap && /pm/i.test(ap) && h < 12) h += 12; t0o = jadP2_(h) + ':' + mi; return ' ';
+  });
+  t = t.replace(JAD_SNAME[s], ' ');
+  const label = jadTidy_(t.replace(/\(\s*\)/g, ' '));
+  return {s: s, v: v || JAD_DEFV[s], label: label, k: jadKind_(s, label), t0o: t0o, raw: String(raw).replace(/\s+/g, ' ').trim()};
+}
+/* "08:00 – 11:00\n18:30 – 22:00" → [[480,660],[1110,1320]] */
+function jadRanges_(s) {
+  const o = [];
+  String(s || '').split(/\n+/).forEach(function (ln) {
+    const m = /(\d{1,2}):?(\d{2})\s*[–\-]\s*(\d{1,2}):?(\d{2})/.exec(ln);
+    if (m) { const a = Number(m[1]) * 60 + Number(m[2]), b = Number(m[3]) * 60 + Number(m[4]); if (b > a) o.push([a, b]); }
+  });
+  return o;
+}
+/* tab Ringkasan Kejohanan → [{d, s, sport, stage, ranges, venue}] */
+function jadRingkasan_(rows) {
+  const out = []; let d = 0;
+  (rows || []).forEach(function (r) {
+    const c0 = String(r[0] || ''), m = /(\d{1,2})\/12\/2026/.exec(c0);
+    if (m) d = Number(m[1]);
+    const sp = String(r[1] || '').trim();
+    if (!d || d > 5 || !sp || /jenis\s+sukan/i.test(sp)) return;
+    const s = jadSport_(sp);
+    if (!s) return;
+    out.push({d: d, s: s, sport: sp.replace(/\s+/g, ' '), stage: String(r[2] || '').replace(/\s+/g, ' ').trim(), ranges: jadRanges_(r[3]), venue: String(r[4] || '')});
+  });
+  return out;
+}
+/* lajur → hari: cari baris tajuk dengan tarikh/hari; jika tiada, B–F = 1–5 Dis */
+function jadCols_(grid, firstRow) {
+  const HR = {selasa: 1, rabu: 2, khamis: 3, jumaat: 4, sabtu: 5, tuesday: 1, wednesday: 2, thursday: 3, friday: 4, saturday: 5};
+  for (let r = 0; r < firstRow; r++) {
+    const map = {}; let n = 0;
+    (grid[r] || []).forEach(function (c, i) {
+      const t = String(c || '').toLowerCase(), m = /\b([1-5])\s*(?:\/\s*12|dis|dec)/.exec(t);
+      let d = m ? Number(m[1]) : 0;
+      if (!d) Object.keys(HR).forEach(function (k) { if (!d && t.indexOf(k) >= 0) d = HR[k]; });
+      if (d && i > 0) { map[i] = d; n++; }
+    });
+    if (n >= 3) return map;
+  }
+  return {1: 1, 2: 2, 3: 3, 4: 4, 5: 5};
+}
+function jadBuild_(grid, rkRows) {
+  const issues = [], items = [];
+  let first = -1;
+  for (let r = 0; r < grid.length; r++) if (jadTime_(grid[r][0])) { first = r; break; }
+  if (first < 0) return {list: [], issues: ['Tiada lajur masa ditemui dalam Summarised Week.']};
+  const cols = jadCols_(grid, first);
+  for (let r = first; r < grid.length; r++) {
+    const tm = jadTime_(grid[r][0]);
+    if (!tm) continue;
+    Object.keys(cols).forEach(function (ci) {
+      const d = cols[ci], cell = String(grid[r][ci] || '');
+      let prev = null;
+      cell.split(/\n|\s{3,}/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^[-–—.]+$/.test(x); }).forEach(function (ln) {
+        if (JAD_SKIP.test(ln) && !/pengujian|final|akhir/i.test(ln)) { prev = null; return; }
+        const it = jadItem_(ln);
+        if (!it) {
+          if (prev) { prev.label = jadTidy_((prev.label ? prev.label + ' — ' : '') + ln); prev.raw += ' ' + ln; prev.k = jadKind_(prev.s, prev.label); }
+          else issues.push(d + ' Dis ' + tm + ': "' + ln + '" — sukan tidak dikenal pasti, tidak dimasukkan.');
+          return;
+        }
+        it.d = d; it.t = it.t0o || tm; it.row = tm;
+        items.push(it); prev = it;
+      });
+    });
+  }
+  /* gabung acara sama berulang (jurang ≤ 90 minit) */
+  const groups = {};
+  items.forEach(function (it) { const k = it.d + '|' + it.s + '|' + it.v + '|' + jadSlug_(it.label); (groups[k] = groups[k] || []).push(it); });
+  const blocks = [];
+  Object.keys(groups).forEach(function (k) {
+    const g = groups[k].sort(function (a, b) { return jadMin_(a.t) - jadMin_(b.t); });
+    let cur = null;
+    g.forEach(function (it) {
+      const m = jadMin_(it.t);
+      if (cur && m - cur.last <= 90 && m !== cur.last) { cur.last = m; cur.n++; return; }
+      if (cur && m === cur.last) return; /* pendua pada masa yang sama */
+      cur = {d: it.d, s: it.s, v: it.v, label: it.label, k: it.k, a: m, last: m, n: 1};
+      blocks.push(cur);
+    });
+  });
+  /* masa tamat: blok terakhir + tempoh lazim; laras dengan julat Ringkasan Kejohanan */
+  const rk = jadRingkasan_(rkRows);
+  const rkRange = function (d, s, a) { let o = null; rk.forEach(function (x) { if (x.d === d && x.s === s) x.ranges.forEach(function (r) { if (!o && r[0] <= a && a < r[1]) o = r; }); }); return o; };
+  const rkStage = function (d, s, a) { let o = null; rk.forEach(function (x) { if (x.d === d && x.s === s && x.ranges.some(function (r) { return r[0] <= a && a <= r[1]; })) o = o || x; }); return o; };
+  blocks.forEach(function (b) {
+    /* acara tanpa peringkat (cth. "Tenpin Bowling (Megalanes)") → guna peringkat daripada Ringkasan Kejohanan */
+    if (!b.label) { const x = rkStage(b.d, b.s, b.a); if (x && x.stage) { b.label = jadTidy_(x.stage); b.k = jadKind_(b.s, b.label); } }
+    const dur = b.k === 'prep' ? 60 : (JAD_DUR[b.s] || 60);
+    b.b = Math.min(1439, b.last + dur);
+    const r = rkRange(b.d, b.s, b.a);
+    if (r) {
+      const solo = blocks.filter(function (x) { return x.d === b.d && x.s === b.s && x.a >= r[0] && x.a < r[1]; }).length === 1;
+      if (b.b > r[1] && b.last <= r[1] && b.a < r[1]) b.b = Math.max(r[1], b.last);
+      else if (solo && b.n === 1 && b.a === r[0] && r[1] > b.b) b.b = r[1];
+    }
+  });
+  /* tambahan daripada Ringkasan: majlis + sukan yang tiada langsung dalam Summarised Week pada tarikh itu */
+  const have = {}; blocks.forEach(function (b) { have[b.d + '|' + b.s] = 1; });
+  rk.forEach(function (x) {
+    if (x.s !== 'majlis' && have[x.d + '|' + x.s]) return;
+    let v = ''; JAD_VENUES.forEach(function (y) { if (!v && y[1].test(x.venue)) v = y[0]; });
+    const label = x.s === 'majlis' ? x.stage || x.sport : jadTidy_(x.stage);
+    if (!x.ranges.length) { issues.push(x.d + ' Dis ' + x.sport + ': masa tidak dapat dibaca dalam Ringkasan Kejohanan.'); return; }
+    x.ranges.forEach(function (r) {
+      blocks.push({d: x.d, s: x.s, v: v || JAD_DEFV[x.s], label: label, k: jadKind_(x.s, label), a: r[0], last: r[0], b: r[1], n: 1,
+        st: x.s === 'majlis' ? x.sport.replace(/\s+SURYA\s+2026/i, '') : '', note: x.s === 'majlis' ? '' : JAD_NOTE_RK});
+    });
+  });
+  /* senarai akhir + id stabil: j{hari}-{HHMM}-{sukan}-{label} */
+  blocks.sort(function (a, b) { return a.d - b.d || a.a - b.a || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0); });
+  const seen = {}, list = [];
+  blocks.forEach(function (b) {
+    const label = b.label || (b.k === 'prep' ? 'Persediaan' : 'Perlawanan');
+    const vs = /^(.*?\bvs\b.*?)(?:\s*[-–]\s*(.+))?$/i.exec(label);
+    const ti = vs ? vs[1].trim() : label, st = b.st || (vs && vs[2] ? jadTidy_(vs[2]) : label);
+    let id = ('j' + b.d + '-' + jadHM_(b.a).replace(':', '') + '-' + b.s + '-' + jadSlug_(label)).slice(0, 72).replace(/-+$/, '');
+    seen[id] = (seen[id] || 0) + 1; if (seen[id] > 1) id += '-' + seen[id];
+    list.push({id: id, d: b.d, s: b.s, t0: jadHM_(b.a), t1: jadHM_(b.b), st: st, v: b.v, ti: ti, no: '', k: b.k, n: b.note || '', m: []});
   });
   return {list: list, issues: issues};
 }
