@@ -377,6 +377,7 @@ dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .err{margin:0;color:var(--d2);font-size:14px}.err:empty{display:none}
 .plist{display:flex;flex-direction:column;gap:4px;max-height:46dvh;overflow:auto}
 .plist>label{flex:none}
+.chk[hidden]{display:none!important}
 .plist label,.chk{display:flex!important;align-items:center;gap:10px;min-height:48px;padding:4px 8px;border-radius:12px;border:1px solid var(--line);font-weight:500!important;cursor:pointer}
 #fCtext{width:100%;min-height:240px;font:14px/1.5 var(--bf);border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -1268,7 +1269,7 @@ function openA(eid) {
   $('#fAlist').innerHTML = ids.length ? rows.map(({id, f, c}) => `<label><input type="checkbox" value="${esc(id)}"${cur.includes(id) ? ' checked' : ''}>${av(P[id], 32)}<span><b>${esc(P[id].nama || 'Petugas')}</b> <span class="note">${unitLine(P[id])}${P[id].kamera ? ' · ' + esc(P[id].kamera) : ''}</span><br><span class="avb ${FITL[f][1]}">${FITL[f][0]}${f !== 'tak' && availOf(id, e.d) ? ' · ' + esc(AVS[availOf(id, e.d)]) : ''}</span>${c.length ? `<small class="clash">Bertembung: ${c.slice(0, 2).map(o => esc(clashTxt(o))).join(', ')}${c.length > 2 ? ' +' + (c.length - 2) : ''}</small>` : ''}</span></label>`).join('') : '<p class="note">Belum ada petugas. Tambah petugas di tab Petugas dahulu.</p>';
   $('#fAall').checked = false;
   $('#fAallL').textContent = e.arr ? '' : `Guna untuk semua ${same.length} slot ${SP[e.s]} pada ${DAYS[e.d].h} ${e.d} Dis`;
-  $('#fAall').closest('label').hidden = same.length < 2 || !ids.length;
+  $('#fAall').closest('label').hidden = !!e.arr || same.length < 2 || !ids.length;
   $('#fAerr').textContent = ''; $('#fAsave').disabled = !ids.length;
   aCountSel();
   $('#dA').showModal();
