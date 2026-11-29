@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jadual Liputan SURYA 2026</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a1520">
+<meta name="description" content="Jadual liputan, ketibaan pasukan dan petugas SURYA 2026 — Pasukan Coverage, Media Sosial JKR Sarawak">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Liputan SURYA">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
@@ -348,6 +357,9 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .ptab th{position:sticky;top:0;background:var(--bg)}
 .saved{color:var(--ok);font-weight:600}
 .pc .cam{margin:0;font-size:14px}
+.btn.inst{margin-top:12px;min-height:44px}
+#instHow ol{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.5}
+.offl{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#b26a00;color:#fff;font-size:12px;font-weight:700;vertical-align:2px}
 dialog::backdrop{background:rgb(20 8 10/.55)}
 dialog form{padding:22px;display:grid;gap:14px}
 dialog h2{margin:0;font:700 20px/1.2 var(--hf)}
@@ -396,6 +408,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
    <h1>Jadual Liputan SURYA 2026</h1>
    <p class="sub">10 sukan dan 2 majlis rasmi · 1–5 Disember 2026 · Kuching &amp; Kota Samarahan</p>
    <div class="now" id="now" aria-live="polite"></div>
+   <button class="btn inst" id="instBtn" type="button" hidden>📲 Pasang sebagai app</button>
   </div>
  </div>
 </header>
@@ -567,6 +580,13 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fAsave">Simpan</button></div>
 </form></dialog>
 
+<dialog id="dInst"><form>
+ <h2>Pasang sebagai app</h2>
+ <div id="instHow"></div>
+ <p class="note">Selepas dipasang, ikon <b>Liputan SURYA</b> muncul di skrin utama dan dibuka penuh seperti app biasa — jadual, ketibaan dan senarai petugas terakhir masih boleh dilihat walaupun tiada internet. Mod admin perlu dimasukkan PIN sekali lagi dalam app.</p>
+ <div class="dacts"><button type="button" class="pri" data-close>Faham</button></div>
+</form></dialog>
+
 <dialog id="dC"><form id="fC">
  <h2>Ringkasan jadual</h2>
  <p class="note">Salinan automatik tidak dibenarkan di sini. Pilih semua teks di bawah dan salin.</p>
@@ -651,6 +671,13 @@ let P = {}, T = {}, C = {};
 let me = store.get('me', '') || '', pin = store.get('pin', '') || '';
 let isAdmin = !!pin, dbState = 'wait', rev = '', prev = '', arev = '', arrMeta = null, pending = 0, pPending = 0, jrev = '', jadMeta = null;
 { const jc = store.get('jad', null); if (jc && jc.list && prepEv(jc.list)) { jadMeta = jc.meta || null; jrev = jc.jrev || ''; } }
+/* salinan terakhir (untuk dibuka tanpa internet dalam app) — tanpa gambar petugas supaya kecil */
+{ const sn = store.get('snap', null); if (sn && sn.P && sn.T && sn.C) { P = sn.P; T = sn.T; C = sn.C; } }
+let snapT;
+function saveSnap() {
+  clearTimeout(snapT);
+  snapT = setTimeout(() => { const p2 = {}; Object.keys(P).forEach(k => { p2[k] = Object.assign({}, P[k], {foto: ''}); }); store.set('snap', {P: p2, T, C, at: nowStr()}); }, 500);
+}
 
 /* ---------- api ---------- */
 async function api(body) {
@@ -682,6 +709,8 @@ async function pull() {
       jrev = j.jrev;
     } else if (j.jrev) jrev = j.jrev;
     const changed = dbState !== 'ok' || j.petugas || j.tugasan || arrChanged || evChanged;
+    if (j.petugas || j.tugasan) saveSnap();
+    if (arrChanged) store.set('arr', {list: j.arr.list, meta: arrMeta, arev});
     dbState = 'ok';
     if (changed) renderAll();
   } catch (e) {
@@ -949,7 +978,7 @@ ${ARR.some(a => crewOf(a.id).includes(id)) ? `<p class="cam">Liputan ketibaan: <
   });
   $('#addP').hidden = !isAdmin; $('#bulkP').hidden = !isAdmin || !ids.length;
   $('#adminBtn').textContent = isAdmin ? 'Mod admin: aktif' : 'Mod admin';
-  $('#pNotice').textContent = dbState === 'wait' ? 'Memuatkan senarai petugas…' : dbState === 'err' ? 'Tidak dapat menghubungi pangkalan data. Senarai petugas akan muncul sebaik sambungan pulih.' : '';
+  $('#pNotice').textContent = dbState === 'wait' ? 'Memuatkan senarai petugas…' : dbState === 'err' ? (Object.keys(P).length ? 'Tiada sambungan internet — memaparkan senarai petugas terakhir yang disimpan pada peranti ini.' : 'Tidak dapat menghubungi pangkalan data. Senarai petugas akan muncul sebaik sambungan pulih.') : '';
 }
 
 function noticeJadual() {
@@ -1336,6 +1365,7 @@ function prepArr(list) {
   if (aday && !ADATES.includes(aday)) aday = '';
 }
 prepArr(DATA.arrivals || []);
+{ const ac = store.get('arr', null); if (ac && Array.isArray(ac.list) && ac.list.length) { prepArr(ac.list); arrMeta = ac.meta || null; arev = ac.arev || ''; } }
 const arrLabel = a => `Ketibaan · ${a.date} ${a.t} · ${a.k}`;
 const noCov = id => !!itemsOf(id).tiada_publisiti; /* slot ketibaan: kunci tiada_publisiti = "Tiada liputan" */
 const nowStamp = () => { const n = nowK(); const p = x => String(x).padStart(2, '0'); return `${n.y}-${p(n.mo)}-${p(n.d)} ${p(Math.floor(n.min / 60))}:${p(n.min % 60)}`; };
@@ -1646,6 +1676,23 @@ $('#fB').addEventListener('submit', async ev => {
 });
 window.addEventListener('hashchange', showView);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+
+/* ---------- app web (PWA): pasang ke skrin utama & luar talian ---------- */
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let instEvt = null;
+function renderInst() { $('#instBtn').hidden = standalone() || !(instEvt || isIOS || /android/i.test(navigator.userAgent)); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; renderInst(); });
+window.addEventListener('appinstalled', () => { instEvt = null; renderInst(); toast('App dipasang — buka dari skrin utama'); });
+$('#instBtn').addEventListener('click', async () => {
+  if (instEvt) { instEvt.prompt(); try { await instEvt.userChoice; } catch (e) {} instEvt = null; renderInst(); return; }
+  $('#instHow').innerHTML = isIOS
+    ? '<ol><li>Buka halaman ini dalam <b>Safari</b>.</li><li>Tekan butang <b>Kongsi</b> (petak dengan anak panah ke atas) di bawah skrin.</li><li>Pilih <b>Tambah ke Skrin Utama</b> (Add to Home Screen), kemudian <b>Tambah</b>.</li></ol>'
+    : '<ol><li>Buka halaman ini dalam <b>Chrome</b>.</li><li>Tekan menu <b>⋮</b> di penjuru atas kanan.</li><li>Pilih <b>Pasang app</b> atau <b>Tambah ke skrin utama</b>, kemudian <b>Pasang</b>.</li></ol>';
+  $('#dInst').showModal();
+});
+if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+renderInst();
 
 /* ---------- boot ---------- */
 $('#fPrep').checked = st.hidePrep;
