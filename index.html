@@ -197,6 +197,10 @@ select,input[type=text],input[type=tel],input:not([type]){min-height:44px;font-s
 .brow img{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}
 .brow>div{display:grid;gap:4px;min-width:0;flex:1}.brow small{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow em{font-size:12.5px;color:#b3261e;font-style:normal}
+.brow .lnk{flex:none}
+#cropCv{display:block;width:min(280px,72vw);height:min(280px,72vw);margin:8px auto 4px;border-radius:14px;background:#222;touch-action:none;cursor:grab}
+#cropCv:active{cursor:grabbing}
+.cropz{display:grid;gap:4px;max-width:280px;margin:0 auto}.cropz input{width:100%}
 .kcrew img{width:18px;height:18px;border-radius:50%;object-fit:cover}
 .pc h3{margin:0;font-size:17px;line-height:1.25}
 .role{font-size:13px;font-weight:600;color:var(--mar)}
@@ -527,9 +531,17 @@ footer ul{margin:6px 0 0;padding-left:20px}
  <div class="dacts"><button type="button" class="ghost danger sp-l" id="fPdel" hidden>Padam</button><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fPsave">Simpan</button></div>
 </form></dialog>
 
+<dialog id="dCrop"><form id="fCrop">
+ <h2>Laras gambar</h2>
+ <p class="note">Seret gambar untuk ubah kedudukan. Guna gelangsar (atau cubit/skrol) untuk zum. Bahagian dalam bulatan akan digunakan.</p>
+ <canvas id="cropCv" width="560" height="560" tabindex="0" aria-label="Pratonton gambar — seret untuk ubah kedudukan"></canvas>
+ <label class="cropz">Zum<input type="range" id="cropZ" min="1" max="4" step="0.01" value="1"></label>
+ <div class="dacts"><button type="button" class="ghost" id="cropCancel">Batal</button><button type="submit" class="pri">Guna gambar ini</button></div>
+</form></dialog>
+
 <dialog id="dB"><form id="fB">
  <h2>Muat naik gambar petugas</h2>
- <p class="note">Nama fail dipadankan dengan nama petugas secara automatik (contoh: <i>Shahfian.jpg</i>). Semak dan betulkan sebelum simpan. Gambar dipotong segi empat dan dikecilkan.</p>
+ <p class="note">Nama fail dipadankan dengan nama petugas secara automatik (contoh: <i>Shahfian.jpg</i>). Semak dan betulkan sebelum simpan. Tekan <b>Laras</b> untuk ubah kedudukan atau zum gambar; jika tidak, bahagian tengah gambar digunakan.</p>
  <div class="blist" id="fBlist"></div>
  <p class="err" id="fBerr"></p>
  <div class="dacts"><button type="button" class="ghost" data-close>Batal</button><button type="submit" class="pri" id="fBsave">Simpan semua</button></div>
@@ -1041,6 +1053,53 @@ async function shrink(file) {
   for (const q of [0.82, 0.7, 0.55, 0.4]) { const u = c.toDataURL('image/jpeg', q); if (u.length < 46000) return u; }
   return '';
 }
+/* ---------- laras gambar (seret + zum) ---------- */
+let cropResolve = null;
+function cropPhoto(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); toast('Gambar tidak dapat dibaca. Cuba format JPG atau PNG.'); resolve(null); };
+    img.onload = () => {
+      const cv = $('#cropCv'), ctx = cv.getContext('2d'), F = cv.width, w = img.naturalWidth, h = img.naturalHeight;
+      const s0 = Math.max(F / w, F / h);
+      const S = {z: 1, ox: 0, oy: 0};
+      const sc = () => s0 * S.z;
+      const clamp = () => { const W = w * sc(), H = h * sc(); S.ox = Math.min(0, Math.max(F - W, S.ox)); S.oy = Math.min(0, Math.max(F - H, S.oy)); };
+      const draw = () => {
+        ctx.clearRect(0, 0, F, F); ctx.drawImage(img, S.ox, S.oy, w * sc(), h * sc());
+        ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.rect(0, 0, F, F); ctx.arc(F / 2, F / 2, F / 2 - 4, 0, Math.PI * 2); ctx.fill('evenodd');
+        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(F / 2, F / 2, F / 2 - 4, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      };
+      const zoomTo = z => { const cx = (F / 2 - S.ox) / sc(), cy = (F / 2 - S.oy) / sc(); S.z = Math.min(4, Math.max(1, z)); S.ox = F / 2 - cx * sc(); S.oy = F / 2 - cy * sc(); clamp(); draw(); $('#cropZ').value = S.z; };
+      S.ox = (F - w * sc()) / 2; S.oy = (F - h * sc()) / 2; clamp(); draw(); $('#cropZ').value = 1;
+      const pts = new Map(); let pinch = 0;
+      cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } };
+      cv.onpointermove = e => {
+        const p0 = pts.get(e.pointerId); if (!p0) return;
+        const k = F / cv.getBoundingClientRect().width;
+        if (pts.size === 2) { pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomTo(S.z * d / pinch); pinch = d; return; }
+        S.ox += (e.clientX - p0.x) * k; S.oy += (e.clientY - p0.y) * k; pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); clamp(); draw();
+      };
+      cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
+      cv.onwheel = e => { e.preventDefault(); zoomTo(S.z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); };
+      $('#cropZ').oninput = e => zoomTo(Number(e.target.value));
+      cv.onkeydown = e => { const st2 = 12; const m = {ArrowLeft: [st2, 0], ArrowRight: [-st2, 0], ArrowUp: [0, st2], ArrowDown: [0, -st2]}[e.key]; if (m) { e.preventDefault(); S.ox += m[0]; S.oy += m[1]; clamp(); draw(); } };
+      cropResolve = ok => {
+        cropResolve = null; URL.revokeObjectURL(url);
+        if (!ok) { resolve(null); return; }
+        const out = document.createElement('canvas'); out.width = out.height = 240; const k = 240 / F;
+        const c2 = out.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, 240, 240); c2.drawImage(img, S.ox * k, S.oy * k, w * sc() * k, h * sc() * k);
+        for (const q of [0.85, 0.72, 0.58, 0.45]) { const u = out.toDataURL('image/jpeg', q); if (u.length < 46000) { resolve(u); return; } }
+        resolve(null);
+      };
+      $('#dCrop').showModal(); cv.focus();
+    };
+    img.src = url;
+  });
+}
+$('#fCrop').addEventListener('submit', ev => { ev.preventDefault(); $('#dCrop').close(); if (cropResolve) cropResolve(true); });
+$('#cropCancel').addEventListener('click', () => { $('#dCrop').close(); if (cropResolve) cropResolve(false); });
+$('#dCrop').addEventListener('close', () => { if (cropResolve) cropResolve(false); });
 async function saveP(ev) {
   ev.preventDefault();
   const nama = $('#fPnama').value.trim();
@@ -1049,7 +1108,7 @@ async function saveP(ev) {
   const pid = editing || ('p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const prevP = P[pid] || {};
   try {
-    const foto = pickedFile ? await shrink(pickedFile) : '';
+    const foto = pickedFile ? (typeof pickedFile === 'string' ? pickedFile : await shrink(pickedFile)) : '';
     const avail = [...document.querySelectorAll('#fPavail select')].filter(x => x.value).map(x => x.dataset.d + '=' + x.value).join(';');
     const body = {id: pid, nama, telefon: $('#fPtel').value.trim(), peranan: $('#fProle').value, unit: $('#fPunit').value.trim(), kamera: $('#fPkam').value.trim(), urutan: prevP.urutan || Date.now(), foto, keepFoto: !pickedFile, avail};
     await api({a: 'savePetugas', pin, p: body});
@@ -1186,10 +1245,11 @@ $('#pAvail').addEventListener('focusout', ev => {
 $('#pAvail').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act=editp]'); if (b) openP(b.dataset.p);
 });
-$('#fPfile').addEventListener('change', ev => {
-  const f = ev.target.files && ev.target.files[0]; if (!f) return;
-  pickedFile = f;
-  $('#fPprev').innerHTML = `<img class="av" src="${URL.createObjectURL(f)}" alt="" style="width:72px;height:72px">`;
+$('#fPfile').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  const u = await cropPhoto(f); if (!u) return;
+  pickedFile = u;
+  $('#fPprev').innerHTML = `<img class="av" src="${u}" alt="" style="width:72px;height:72px">`;
 });
 $('#fP').addEventListener('submit', saveP);
 $('#fPdel').addEventListener('click', delP);
@@ -1440,10 +1500,10 @@ $('#fAlist').addEventListener('change', aCountSel);
 const pBody = (pid, foto) => { const p = P[pid]; return {id: pid, nama: p.nama || '', telefon: p.telefon || '', peranan: p.peranan || '', unit: p.unit || '', kamera: p.kamera || '', urutan: p.urutan || Date.now(), avail: p.avail || '', foto, keepFoto: !foto}; };
 document.addEventListener('change', async ev => {
   const inp = ev.target.closest('input[data-photo]'); if (!inp || !isAdmin) return;
-  const pid = inp.dataset.photo, f = inp.files && inp.files[0]; if (!f || !P[pid]) return;
+  const pid = inp.dataset.photo, f = inp.files && inp.files[0]; inp.value = ''; if (!f || !P[pid]) return;
   try {
-    const foto = await shrink(f);
-    if (!foto) { toast('Gambar tidak dapat diproses. Cuba gambar lain.'); return; }
+    const foto = await cropPhoto(f);
+    if (!foto) return;
     pPending++;
     await api({a: 'savePetugas', pin, p: pBody(pid, foto)});
     pPending--; P[pid] = Object.assign({}, P[pid], {foto}); renderAll(); toast('Gambar ' + (P[pid].nama || 'petugas') + ' disimpan');
@@ -1459,28 +1519,33 @@ function matchFile(name) {
     if (sc > bs) { best = id; bs = sc; tie = false; } else if (sc && sc === bs) tie = true; });
   return bs && !tie ? best : '';
 }
-let bulkFiles = [];
+let bulkFiles = [], bulkCrop = [];
 $('#bulkP').addEventListener('click', () => $('#bulkIn').click());
 $('#bulkIn').addEventListener('change', ev => {
   bulkFiles = [...ev.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)).slice(0, 60);
-  ev.target.value = '';
+  ev.target.value = ''; bulkCrop = [];
   if (!bulkFiles.length) return;
   const ids = sortedP(), opts = sel => '<option value="">— tidak digunakan —</option>' + ids.map(id => `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(P[id].nama || 'Petugas')}</option>`).join('');
   $('#fBlist').innerHTML = bulkFiles.map((f, i) => { const m = matchFile(f.name);
-    return `<div class="brow"><img src="${URL.createObjectURL(f)}" alt=""><div><small>${esc(f.name)}</small><select data-bi="${i}" aria-label="Petugas untuk ${esc(f.name)}">${opts(m)}</select>${m ? '' : '<em>Tiada padanan nama — pilih sendiri</em>'}</div></div>`; }).join('');
+    return `<div class="brow"><img src="${URL.createObjectURL(f)}" alt="" data-bimg="${i}"><div><small>${esc(f.name)}</small><select data-bi="${i}" aria-label="Petugas untuk ${esc(f.name)}">${opts(m)}</select>${m ? '' : '<em>Tiada padanan nama — pilih sendiri</em>'}</div><button type="button" class="lnk" data-bcrop="${i}">Laras</button></div>`; }).join('');
   $('#fBerr').textContent = ''; $('#fBsave').disabled = false; $('#fBsave').textContent = 'Simpan semua';
   $('#dB').showModal();
 });
+$('#fBlist').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-bcrop]'); if (!b) return;
+  const i = +b.dataset.bcrop, u = await cropPhoto(bulkFiles[i]); if (!u) return;
+  bulkCrop[i] = u; const im = document.querySelector(`[data-bimg="${i}"]`); if (im) im.src = u; b.textContent = 'Laras ✓';
+});
 $('#fB').addEventListener('submit', async ev => {
   ev.preventDefault();
-  const pick = [...document.querySelectorAll('#fBlist select')].map(s2 => ({f: bulkFiles[+s2.dataset.bi], pid: s2.value})).filter(x => x.pid && P[x.pid]);
+  const pick = [...document.querySelectorAll('#fBlist select')].map(s2 => ({f: bulkFiles[+s2.dataset.bi], c: bulkCrop[+s2.dataset.bi], pid: s2.value})).filter(x => x.pid && P[x.pid]);
   const dup = pick.map(x => x.pid).filter((x, i, a) => a.indexOf(x) !== i);
   if (!pick.length) { $('#fBerr').textContent = 'Tiada gambar dipadankan dengan petugas.'; return; }
   if (dup.length) { $('#fBerr').textContent = 'Seorang petugas dipilih untuk lebih daripada satu gambar: ' + [...new Set(dup)].map(id => P[id].nama).join(', '); return; }
   $('#fBsave').disabled = true; $('#fBsave').textContent = 'Memproses gambar…';
   try {
     const list = [];
-    for (const x of pick) { const foto = await shrink(x.f); if (foto) list.push(pBody(x.pid, foto)); }
+    for (const x of pick) { const foto = x.c || await shrink(x.f); if (foto) list.push(pBody(x.pid, foto)); }
     if (!list.length) throw new Error('Gambar tidak dapat diproses.');
     $('#fBsave').textContent = 'Menyimpan…'; pPending++;
     await api({a: 'bulkPetugas', pin, list});
