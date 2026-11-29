@@ -1141,7 +1141,7 @@ function renderArr() {
   if (!ARR.length) return;
   $('#aSub').innerHTML = `Masa ketibaan penerbangan setiap kontinjen ke Kuching mengikut <b>Master Tracker Accommodation SURYA 2026</b> (tab ARRIVAL (TIME IN ORDER)); no. penerbangan daripada tab zon. JKR Sarawak (tuan rumah) tidak tersenarai. Kotak kuning menandakan maklumat yang berbeza dalam tracker — sila sahkan dengan urus setia penginapan. ` +
     (arrMeta ? `<b>Disegerak daripada tracker ${esc(arrMeta.at || '')}</b>${arrMeta.by ? ' oleh ' + esc(arrMeta.by) : ''} · fail tracker dikemas kini ${esc(arrMeta.mod || '')}.` : `Dikemas kini ${esc(DATA.arrUpdated || '')}.`);
-  $('#aSync').hidden = !isAdmin;
+  $('#aSync').hidden = false;
   let h = `<button class="day all" type="button" data-ad="" aria-pressed="${!aday}"><b>Semua</b><span>${ARR.length} ketibaan</span></button>`;
   ADATES.forEach(ds => { const i = adI(ds), n = ARR.filter(a => a.date === ds).length;
     h += `<button class="day${ds === '2026-12-03' ? ' d3' : ''}" type="button" data-ad="${ds}" style="--c:${adC(ds)}" aria-pressed="${aday === ds}"><b>${i.d}</b><span>${i.s} · ${i.b}<br>${n} ketibaan</span></button>`; });
@@ -1213,13 +1213,12 @@ function toggleNoCov(id) {
     .catch(err => { pending--; const c2 = Object.assign({}, C[id]); c2.items = Object.assign({}, c2.items); c2.items.tiada_publisiti = before; C[id] = c2; T[id] = prevT; renderArr(); toast(failMsg(err)); });
 }
 $('#aSync').addEventListener('click', async () => {
-  if (!isAdmin) return;
   const b = $('#aSync'), box = $('#aSyncRes');
   b.disabled = true; b.textContent = 'Menyegerak…'; box.hidden = false; box.className = 'syncres'; box.textContent = 'Membaca fail MASTER TRACKER daripada Google Drive…';
   try {
-    const r = await api({a: 'syncArr', pin, by: me || 'Admin'});
+    const r = await api({a: 'syncArr', by: me || (isAdmin ? 'Admin' : 'Pengguna')});
     arev = ''; await pull();
-    let h = `<b>✓ ${r.n} ketibaan · ${r.pax} peserta</b> dimuatkan daripada tracker (fail dikemas kini ${esc(r.mod)}).`;
+    let h = (r.recent ? `Data baru sahaja disegerak pada ${esc(r.at)} — cuba lagi selepas seminit jika perlu.<br>` : '') + `<b>✓ ${r.n} ketibaan · ${r.pax} peserta</b> dimuatkan daripada tracker (fail dikemas kini ${esc(r.mod)}).`;
     const pid = x => String(x).replace(/arr-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)-([\w-]+)/g, (m, y, mo, d, h2, mi, k) => `${k.replace(/-/g, ' ').toUpperCase()} ${+d} ${mo === '11' ? 'Nov' : 'Dis'} ${h2}:${mi}`);
     if (r.moved && r.moved.length) h += `<br>Tugasan dipindah kerana masa ketibaan berubah: ${r.moved.map(x => esc(pid(x))).join('; ')}`;
     if (r.orphan && r.orphan.length) h += `<br><b>Perhatian:</b> ${r.orphan.length} tugasan/status untuk ketibaan yang sudah tiada dalam tracker (${r.orphan.map(x => esc(pid(x))).join('; ')}) — sila tetapkan semula petugas.`;
@@ -1228,7 +1227,7 @@ $('#aSync').addEventListener('click', async () => {
   } catch (err) {
     const m = String((err && (err.code || err.message)) || '');
     box.className = 'syncres bad';
-    box.textContent = err && (err.code === 'pin' || err.code === 'locked' || err.code === 'busy') ? failMsg(err)
+    box.textContent = err && err.code === 'busy' ? 'Pelayan sibuk. Cuba lagi sebentar.'
       : /DriveApp|permission|kebenaran|authoriz/i.test(m) ? 'Skrip belum diberi kebenaran membaca Google Drive, atau akaun ini tiada akses kepada fail tracker. Hubungi admin website.'
       : 'Sync gagal: ' + m.slice(0, 300);
   }
