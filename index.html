@@ -1222,7 +1222,9 @@ $('#aSync').addEventListener('click', async () => {
     const pid = x => String(x).replace(/arr-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)-([\w-]+)/g, (m, y, mo, d, h2, mi, k) => `${k.replace(/-/g, ' ').toUpperCase()} ${+d} ${mo === '11' ? 'Nov' : 'Dis'} ${h2}:${mi}`);
     if (r.moved && r.moved.length) h += `<br>Tugasan dipindah kerana masa ketibaan berubah: ${r.moved.map(x => esc(pid(x))).join('; ')}`;
     if (r.orphan && r.orphan.length) h += `<br><b>Perhatian:</b> ${r.orphan.length} tugasan/status untuk ketibaan yang sudah tiada dalam tracker (${r.orphan.map(x => esc(pid(x))).join('; ')}) — sila tetapkan semula petugas.`;
-    if (r.issues && r.issues.length) h += `<details><summary>${r.issues.length} baris tidak dibaca</summary><ul>${r.issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+    const iss = r.issues || [], skip = iss.filter(x => / dilangkau:/.test(x)), bad = iss.filter(x => !/ dilangkau:/.test(x));
+    if (bad.length) h += `<br><b>Perhatian:</b> ${bad.length} baris ketibaan tidak dapat dibaca — semak fail tracker:<ul>${bad.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if (skip.length) h += `<details><summary>${skip.length} baris catatan dilangkau — tiada kaitan dengan masa ketibaan</summary><ul>${skip.map(x => `<li>${esc(x.replace(' dilangkau:', ':'))}</li>`).join('')}</ul></details>`;
     box.innerHTML = h; toast('Ketibaan disegerak');
   } catch (err) {
     const m = String((err && (err.code || err.message)) || '');
