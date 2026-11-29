@@ -238,6 +238,52 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .lnk.nob.on{color:var(--mut)}
 .atl{font-size:14px}.atl b{color:var(--ink)}.atl b.ok{color:var(--c-drive)}.atl b.pend{color:var(--c-pub)}
 @media (max-width:600px){.arr{grid-template-columns:58px minmax(0,1fr);gap:4px 10px}.arr .at{font-size:17px}}
+/* kalendar */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;align-self:end}
+.seg button{min-height:44px;padding:0 18px;border:0;background:var(--card);color:var(--ink);font:600 15px var(--bf);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.kweek{display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));gap:8px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.kcol{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:8px;min-width:0;scroll-snap-align:start}
+.kcol.today{border-color:var(--d4);box-shadow:0 0 0 2px color-mix(in srgb,var(--d4) 35%,transparent)}
+.kch{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 4px 8px;cursor:pointer;color:var(--ink);border-bottom:3px solid var(--c);margin-bottom:8px}
+.kch b{display:block;font:700 15px/1.2 var(--hf)}.kch small{color:var(--mut);font-size:12.5px}
+.kl{display:grid;gap:6px}
+.kemp{margin:4px;color:var(--mut)}
+.ki{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--sc);background:var(--card);color:var(--ink);border-radius:9px;padding:5px 7px;cursor:pointer;font:500 12.5px/1.3 var(--bf);overflow:hidden}
+.ki:hover{border-color:var(--sc)}
+.ki .kt{display:block;font-weight:700;font-variant-numeric:tabular-nums}
+.ki .kn{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ki .kn em{font-style:normal;color:var(--sc)}
+.ki .ks{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ki-arr{border-left-style:dashed;background:color-mix(in srgb,#5b6b7a 8%,var(--card))}
+.ki.prep{opacity:.65}
+.ki.fin{background:color-mix(in srgb,var(--sc) 10%,var(--card))}
+.ki.na{opacity:.55}.ki.na .kn{text-decoration:line-through}
+.kpr{color:#c9971a}
+.kcrew{display:flex;gap:2px;margin-top:3px}.kcrew i{font:700 10px/18px var(--bf);font-style:normal;min-width:18px;height:18px;border-radius:9px;background:var(--d4);color:#fff;text-align:center;padding:0 3px}
+.kna{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;color:var(--mut);border:1px dashed var(--mut);border-radius:8px;padding:0 5px}
+.kdh{font:700 18px/1.25 var(--hf);margin:6px 0 10px}
+.kearly{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;padding:8px;border:1px dashed var(--line);border-radius:12px}
+.kearly b{font-size:13px;color:var(--mut);margin-right:4px}.kearly .ki{width:auto;max-width:260px}
+.kday{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.khead,.kgrid{display:grid;grid-template-columns:56px repeat(var(--lanes),minmax(132px,1fr));min-width:calc(56px + var(--lanes) * 132px)}
+.khead{position:sticky;top:0;z-index:2;background:var(--soft);border-bottom:1px solid var(--line)}
+.khead span{padding:8px 6px;font-size:13px;font-weight:700;border-left:1px solid var(--line);border-top:3px solid var(--sc,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.khead span:first-child{border-left:0;border-top:0;position:sticky;left:0;background:var(--soft)}
+.kgrid{position:relative}
+.kaxis{position:sticky;left:0;z-index:1;background:var(--card);border-right:1px solid var(--line)}
+.kaxis span{position:absolute;right:6px;transform:translateY(-50%);font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.kaxis span:first-child{transform:none}
+.klane{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hr) - 1px),var(--line) calc(var(--hr) - 1px),var(--line) var(--hr))}
+.klane .ki{position:absolute;padding:3px 5px;font-size:12px;display:flex;flex-direction:column;justify-content:flex-start}
+.klane .ki.tiny{flex-direction:row;flex-wrap:wrap;gap:0 4px;align-content:flex-start;font-size:11px;line-height:1.25}
+.klane .ki.tiny .kt,.klane .ki.tiny .kn{display:inline}.klane .ki.tiny .kn em,.klane .ki.tiny .ks,.klane .ki.tiny .kcrew,.klane .ki.tiny .kna{display:none}
+.know{position:absolute;left:56px;right:0;border-top:2px solid var(--d2);z-index:1;pointer-events:none}
+.know span{position:absolute;left:-54px;top:-10px;background:var(--d2);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 4px}
+.flash{animation:flash 2s ease}
+@keyframes flash{0%,60%{box-shadow:0 0 0 4px color-mix(in srgb,var(--d3) 70%,transparent)}100%{box-shadow:none}}
+@media (max-width:600px){.kweek{grid-template-columns:repeat(7,minmax(150px,82vw))}.seg button{padding:0 14px}}
 .warn{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#ef8b12 14%,transparent);border:1px solid color-mix(in srgb,#ef8b12 40%,var(--line));font-size:13px;line-height:1.4}
 .prb{flex:none;white-space:nowrap;display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:#c62828;color:#fff;font-weight:800;font-size:11.5px;letter-spacing:.04em}
 .ev.prio{border-color:#c62828;box-shadow:0 0 0 1px #c62828 inset}
@@ -322,6 +368,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
   <div class="tabs">
    <a href="#ketibaan" id="t-ketibaan">Ketibaan</a>
    <a href="#jadual" id="t-jadual">Jadual</a>
+   <a href="#kalendar" id="t-kalendar">Kalendar</a>
    <a href="#dashboard" id="t-dashboard">Dashboard</a>
    <a href="#petugas" id="t-petugas">Petugas <small id="pcount"></small></a>
   </div>
@@ -359,6 +406,24 @@ footer ul{margin:6px 0 0;padding-left:20px}
    <div class="syncres" id="aSyncRes" hidden role="status"></div>
    <p class="counts" id="aCount"></p>
    <div id="aList"></div>
+  </div>
+ </section>
+
+ <section id="v-kalendar" class="band" style="padding-top:24px" hidden>
+  <div class="wrap">
+   <h2 class="dh">Kalendar</h2>
+   <p class="dsub">Ketibaan pasukan dan jadual perlawanan dalam satu paparan, 29 Nov – 5 Dis 2026. Tekan mana-mana item untuk lihat butiran, atau tekan tarikh untuk paparan hari.</p>
+   <div class="filters kbar" style="margin-top:6px">
+    <div class="seg" role="group" aria-label="Paparan kalendar"><button type="button" data-km="minggu">Minggu</button><button type="button" data-km="hari">Hari</button></div>
+    <label class="tog"><input type="checkbox" id="kArr"> Ketibaan</label>
+    <label class="tog"><input type="checkbox" id="kEv"> Perlawanan &amp; majlis</label>
+    <label class="tog"><input type="checkbox" id="kPrep"> Sesi persediaan</label>
+    <label>Petugas<select id="kCrew" data-keep="kcrew"></select></label>
+   </div>
+   <div class="adays" id="kDays" role="group" aria-label="Pilih tarikh" hidden></div>
+   <p class="counts" id="kCount"></p>
+   <div id="kBody"></div>
+   <p class="note" style="margin-top:14px">✈ = ketibaan penerbangan · ★ = PRIORITY (JKR Sarawak bertanding) · huruf dalam bulatan = petugas yang ditetapkan.</p>
   </div>
  </section>
 
@@ -425,6 +490,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
     <li>Tekan butang status pada setiap slot untuk melihat: (1) gambar telah dimuat naik di Drive, (2) publisiti telah dilaksanakan atau tidak memerlukan publisiti, dan (3) nota. Slot yang pasukan JKR Sarawak bertanding ditanda <b>PRIORITY</b> (wajib ada liputan) dan boleh ditapis dengan "PRIORITY sahaja". Dalam mod admin, tekan "☆ Priority" pada kad slot untuk menanda atau membuangnya. Paparan dikemas kini sendiri setiap 20 saat.</li>
     <li>Status dan nota dikemas kini oleh admin sahaja (perlu PIN). Dalam mod admin, pilih "Nama saya" sekali supaya setiap tanda direkodkan dengan nama.</li>
     <li>Tab Ketibaan menyenaraikan masa ketibaan penerbangan setiap kontinjen ke Kuching (29 Nov – 3 Dis), diambil daripada Master Tracker Accommodation SURYA 2026.</li>
+    <li>Tab Kalendar memaparkan ketibaan dan jadual perlawanan dalam satu kalendar (paparan minggu atau hari), boleh ditapis ikut petugas.</li>
     <li>Tab Dashboard menunjukkan kemajuan ikut hari, ikut sukan dan ikut petugas.</li>
     <li>Admin tekan "Mod admin" di tab Petugas dan masukkan PIN, kemudian tanda status, isi nama, telefon, gambar dan ketersediaan petugas (1–5 Dis), serta tetapkan petugas melalui butang "Tetapkan" pada setiap slot.</li>
     <li>Semasa menetapkan petugas, setiap nama ditanda Available / Sebahagian masa / Tidak available ikut masa slot itu, dan diberi amaran jika bertembung dengan slot lain yang sudah ditetapkan.</li>
@@ -598,7 +664,7 @@ function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList
 const persist = () => store.set('f', {day: st.day, sport: st.sport, crew: st.crew, hidePrep: st.hidePrep, prio: st.prio});
 const pct = (a, n) => n ? Math.round(a / n * 100) : 0;
 const meter = (a, n, c) => `<div class="meter" style="--p:${pct(a, n)}%;--bc:var(${c})"></div>`;
-const view = () => location.hash === '#petugas' ? 'petugas' : location.hash === '#dashboard' ? 'dashboard' : location.hash === '#ketibaan' ? 'ketibaan' : 'jadual';
+const view = () => location.hash === '#petugas' ? 'petugas' : location.hash === '#dashboard' ? 'dashboard' : location.hash === '#ketibaan' ? 'ketibaan' : location.hash === '#kalendar' ? 'kalendar' : 'jadual';
 
 function visible() {
   return EV.filter(e => (!st.day || e.d === st.day) && (!st.sport || e.s === st.sport)
@@ -811,14 +877,14 @@ ${ARR.some(a => crewOf(a.id).includes(id)) ? `<p class="cam">Liputan ketibaan: <
 function noticeJadual() {
   $('#notice').textContent = dbState === 'err' ? 'Tidak dapat menghubungi pangkalan data — jadual tetap boleh dilihat, tetapi petugas dan status mungkin belum terkini.' : '';
 }
-function renderAll() { renderDays(); renderSports(); renderCrewFilter(); renderList(); renderArr(); renderDash(); renderCrew(); noticeJadual(); }
+function renderAll() { renderDays(); renderSports(); renderCrewFilter(); renderList(); renderArr(); renderKal(); renderDash(); renderCrew(); noticeJadual(); }
 
 /* ---------- views ---------- */
 function showView() {
   const v = view();
-  ['jadual', 'ketibaan', 'dashboard', 'petugas'].forEach(x => { $('#v-' + x).hidden = x !== v; $('#t-' + x).toggleAttribute('aria-current', false); });
+  ['jadual', 'ketibaan', 'kalendar', 'dashboard', 'petugas'].forEach(x => { $('#v-' + x).hidden = x !== v; $('#t-' + x).toggleAttribute('aria-current', false); });
   $('#t-' + v).setAttribute('aria-current', 'page');
-  $('#days').style.visibility = v === 'petugas' || v === 'ketibaan' ? 'hidden' : 'visible';
+  $('#days').style.visibility = v === 'petugas' || v === 'ketibaan' || v === 'kalendar' ? 'hidden' : 'visible';
   renderAll();
 }
 
@@ -1240,6 +1306,112 @@ $('#aCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(txt); toast('Senarai ketibaan disalin'); }
   catch (e) { $('#fCtext').value = txt; $('#dC').showModal(); $('#fCtext').select(); }
 });
+/* ---------- kalendar (ketibaan + jadual) ---------- */
+const kal = Object.assign({m: 'minggu', d: '', arr: true, ev: true, prep: false, crew: ''}, store.get('kal', {}));
+const kSave = () => store.set('kal', kal);
+const kDates = () => [...new Set(ADATES.concat(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']))].sort();
+const kToday = () => { const n = nowK(); return `${n.y}-${String(n.mo).padStart(2, '0')}-${String(n.d).padStart(2, '0')}`; };
+const KPX = 1.1;
+function kItems() {
+  const out = [], c = kal.crew;
+  if (kal.ev) EV.forEach(e => {
+    if (!kal.prep && e.k === 'prep') return;
+    const crew = crewOf(e.id); if (c && !crew.includes(c)) return;
+    out.push({id: e.id, kind: 'ev', date: dkey(e), a: mins(e.t0), b: Math.max(mins(e.t1), mins(e.t0) + 30), t: e.t0, t1: e.oe ? 'tamat' : e.t1, s: e.s, lane: e.s,
+      title: (e.no ? e.no + ' · ' : '') + e.ti, sub: short(e.v), crew, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
+  });
+  if (kal.arr) ARR.forEach(a => {
+    const crew = crewOf(a.id); if (c && !crew.includes(c)) return;
+    out.push({id: a.id, kind: 'arr', date: a.date, a: mins(a.t), b: mins(a.t) + 40, t: a.t, t1: '', s: a.s[0] || 'majlis', lane: 'arr',
+      title: a.k, sub: (a.f ? a.f + ' · ' : '') + a.pax + ' peserta', crew, na: noCov(a.id), sports: a.s});
+  });
+  return out.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.a - y.a || (x.kind === 'arr' ? -1 : 1));
+}
+const kCrewHtml = it => it.na ? '<span class="kna">Tiada liputan</span>' : it.crew.length ? `<span class="kcrew">${it.crew.slice(0, 3).map(p => `<i title="${esc(P[p].nama || '')}">${esc(initials(P[p].nama))}</i>`).join('')}${it.crew.length > 3 ? `<i>+${it.crew.length - 3}</i>` : ''}</span>` : '';
+const kColor = it => it.kind === 'arr' ? '#5b6b7a' : SC[it.s];
+function kItem(it, style, tiny) {
+  return `<button type="button" class="ki ${it.kind === 'arr' ? 'ki-arr' : 'ki-ev'}${it.prep ? ' prep' : ''}${it.fin ? ' fin' : ''}${it.na ? ' na' : ''}${tiny ? ' tiny' : ''}" data-kid="${esc(it.id)}" data-kk="${it.kind}" style="--sc:${kColor(it)}${style || ''}" title="${esc((it.kind === 'arr' ? 'Ketibaan ' : SP[it.s] + ' ') + it.t + (it.t1 ? '–' + it.t1 : '') + ' · ' + it.title + ' · ' + it.sub)}">
+<span class="kt">${it.kind === 'arr' ? '✈ ' : ''}${it.t}${it.t1 ? '–' + it.t1 : ''}${it.prio ? ' <b class="kpr">★</b>' : ''}</span>
+<span class="kn">${it.kind === 'ev' ? `<em>${esc(SP[it.s])}</em> ` : ''}${esc(it.title)}</span>
+<span class="ks">${esc(it.sub)}</span>${kCrewHtml(it)}</button>`;
+}
+function renderKal() {
+  if (view() !== 'kalendar') return;
+  const dates = kDates(), items = kItems(), today = kToday();
+  if (!kal.d || !dates.includes(kal.d)) kal.d = dates.includes(today) ? today : (items[0] && items[0].date) || dates[0];
+  document.querySelectorAll('[data-km]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.km === kal.m)));
+  $('#kArr').checked = kal.arr; $('#kEv').checked = kal.ev; $('#kPrep').checked = kal.prep;
+  const ids = sortedP(), oh = '<option value="">Semua (tanpa tapisan petugas)</option>' + ids.map(id => `<option value="${esc(id)}">${esc(P[id].nama || 'Petugas')}</option>`).join('');
+  const sel = $('#kCrew'); if (sel.dataset.h !== oh) { sel.innerHTML = oh; sel.dataset.h = oh; }
+  if (kal.crew && !P[kal.crew] && dbState === 'ok') kal.crew = '';
+  if (sel.value !== kal.crew) sel.value = kal.crew;
+  const cnt = d => { const l = items.filter(i => i.date === d); return {e: l.filter(i => i.kind === 'ev').length, a: l.filter(i => i.kind === 'arr').length}; };
+  const dlabel = ds => { const i = adI(ds); return {i, txt: `${i.h}, ${i.d} ${i.b}`}; };
+  $('#kDays').hidden = kal.m !== 'hari';
+  if (kal.m === 'hari') {
+    $('#kDays').innerHTML = dates.map(ds => { const i = adI(ds), c = cnt(ds);
+      return `<button class="day${ds === '2026-12-03' ? ' d3' : ''}" type="button" data-kd="${ds}" style="--c:${adC(ds)}" aria-pressed="${kal.d === ds}"><b>${i.d}</b><span>${i.s} · ${i.b}<br>${c.e + c.a} item</span></button>`; }).join('');
+  }
+  let h = '';
+  if (kal.m === 'minggu') {
+    h = `<div class="kweek">${dates.map(ds => {
+      const l = items.filter(i => i.date === ds), c = cnt(ds), L = dlabel(ds);
+      return `<div class="kcol${ds === today ? ' today' : ''}"><button type="button" class="kch" data-kgo="${ds}" style="--c:${adC(ds)}" title="Lihat paparan hari"><b>${L.i.s} ${L.i.d} ${L.i.b}</b><small>${c.e ? c.e + ' slot' : ''}${c.e && c.a ? ' · ' : ''}${c.a ? c.a + ' ketibaan' : ''}${!c.e && !c.a ? 'tiada' : ''}</small></button>
+<div class="kl">${l.map(it => kItem(it)).join('') || '<p class="kemp">—</p>'}</div></div>`;
+    }).join('')}</div>`;
+  } else {
+    const l = items.filter(i => i.date === kal.d);
+    if (!l.length) h = '<p class="empty-list">Tiada item pada hari ini untuk tapisan ini.</p>';
+    else {
+      const early = l.filter(i => i.a < 360), main = l.filter(i => i.a >= 360);
+      const lanes = [...new Set((main.length ? main : l).map(i => i.lane))].sort((x, y) => (x === 'arr' ? -1 : y === 'arr' ? 1 : Object.keys(SC).indexOf(x) - Object.keys(SC).indexOf(y)));
+      const body = main.length ? main : [];
+      const start = body.length ? Math.floor(Math.min(...body.map(i => i.a)) / 60) * 60 : 360;
+      const end = body.length ? Math.ceil(Math.max(...body.map(i => Math.min(i.b, 1440))) / 60) * 60 : 420;
+      const H = (end - start) * KPX;
+      const laneName = ln => ln === 'arr' ? '✈ Ketibaan' : esc(SP[ln]);
+      let cols = '';
+      lanes.forEach(ln => {
+        const li = body.filter(i => i.lane === ln), sub = [], ends = [];
+        li.forEach(it => { let k = ends.findIndex(e => e <= it.a); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = it.b; sub.push(k); });
+        const n = Math.max(1, ends.length);
+        cols += `<div class="klane" style="height:${H}px;--sc:${ln === 'arr' ? '#5b6b7a' : SC[ln]}">${li.map((it, j) => { const hh = Math.max(26, (Math.min(it.b, end) - it.a) * KPX - 2); return kItem(it, `;top:${(it.a - start) * KPX}px;height:${hh}px;left:calc(${sub[j]} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px)`, hh < 48); }).join('')}</div>`;
+      });
+      let axis = ''; for (let m = start; m < end; m += 60) axis += `<span style="top:${(m - start) * KPX}px">${String(m / 60).padStart(2, '0')}:00</span>`;
+      const n = nowK(), nowMin = n.min;
+      const nowLine = kal.d === today && nowMin >= start && nowMin <= end ? `<div class="know" style="top:${(nowMin - start) * KPX}px"><span>${String(Math.floor(nowMin / 60)).padStart(2, '0')}:${String(nowMin % 60).padStart(2, '0')}</span></div>` : '';
+      const ear = early.length ? `<div class="kearly"><b>Sebelum 6 pagi</b>${early.map(it => kItem(it)).join('')}</div>` : '';
+      h = `<h3 class="kdh">${dlabel(kal.d).txt} 2026</h3>${ear}<div class="kday" style="--lanes:${lanes.length}">
+<div class="khead"><span></span>${lanes.map(ln => `<span style="--sc:${ln === 'arr' ? '#5b6b7a' : SC[ln]}">${laneName(ln)}</span>`).join('')}</div>
+<div class="kgrid" style="--hr:${60 * KPX}px"><div class="kaxis" style="height:${H}px">${axis}</div>${cols}${nowLine}</div></div>`;
+    }
+  }
+  keepFocus(() => { $('#kBody').innerHTML = h; });
+  const tot = items.filter(i => kal.m === 'minggu' || i.date === kal.d);
+  $('#kCount').textContent = `${tot.filter(i => i.kind === 'ev').length} slot perlawanan/majlis · ${tot.filter(i => i.kind === 'arr').length} ketibaan${kal.crew && P[kal.crew] ? ' untuk ' + (P[kal.crew].nama || 'petugas') : ''}`;
+}
+function kJump(kind, id) {
+  if (kind === 'arr') {
+    const a = ARR.find(x => x.id === id); if (!a) return;
+    aday = a.date; acrew = ''; store.set('ad', aday); store.set('ac', null);
+    location.hash = '#ketibaan';
+    setTimeout(() => { const el = document.querySelector(`[data-aid="${id}"]`); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); } }, 80);
+  } else {
+    const e = EV.find(x => x.id === id); if (!e) return;
+    st.day = e.d; st.sport = ''; st.crew = ''; st.prio = false; if (e.k === 'prep') st.hidePrep = false;
+    $('#fPrep').checked = st.hidePrep; $('#fPrio').checked = st.prio; persist();
+    location.hash = '#jadual';
+    setTimeout(() => { const el = document.querySelector(`.ev[data-id="${id}"]`); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); } }, 80);
+  }
+}
+$('#v-kalendar').addEventListener('click', ev => {
+  const m = ev.target.closest('[data-km]'); if (m) { kal.m = m.dataset.km; kSave(); renderKal(); return; }
+  const d = ev.target.closest('[data-kd]'); if (d) { kal.d = d.dataset.kd; kSave(); renderKal(); return; }
+  const g = ev.target.closest('[data-kgo]'); if (g) { kal.m = 'hari'; kal.d = g.dataset.kgo; kSave(); renderKal(); $('#v-kalendar').scrollIntoView({block: 'start'}); return; }
+  const it = ev.target.closest('[data-kid]'); if (it) kJump(it.dataset.kk, it.dataset.kid);
+});
+['kArr', 'kEv', 'kPrep'].forEach(idn => $('#' + idn).addEventListener('change', ev => { kal[{kArr: 'arr', kEv: 'ev', kPrep: 'prep'}[idn]] = ev.target.checked; kSave(); renderKal(); }));
+$('#kCrew').addEventListener('change', ev => { kal.crew = ev.target.value; kSave(); renderKal(); });
 window.addEventListener('hashchange', showView);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
