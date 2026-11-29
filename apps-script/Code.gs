@@ -17,11 +17,12 @@ const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
   Petugas: ['id', 'nama', 'telefon', 'peranan', 'urutan', 'foto', 'avail', 'unit', 'kamera', 'status'],
   Tugasan: ['slot_id', 'slot', 'petugas_id', 'petugas_nama'],
-  Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa', 'ubah', 'ubah_oleh', 'ubah_masa']
+  Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa', 'ubah', 'ubah_oleh', 'ubah_masa', 'ubah_sebab', 'ubah_nota']
 };
 /* ubah tarikh/masa oleh admin di website Coverage — jadual: d=2;t0=08:00;t1=09:30 · ketibaan: date=2026-11-30;t=09:40 */
 const UBAH_J = /^d=([1-5]);t0=([01]\d|2[0-3]):([0-5]\d);t1=([01]\d|2[0-3]):([0-5]\d)$/;
 const UBAH_A = /^date=2026-1[12]-(0[1-9]|[12]\d|3[01]);t=([01]\d|2[0-3]):[0-5]\d$/;
+const UBAH_R = ['', 'delay', 'awal', 'tukar', 'lain']; /* sebab; ubah = 'keep' → masa ikut sumber, hanya sebab/catatan (cth. delay belum disahkan) */
 
 function setup() {
   const props = PropertiesService.getScriptProperties();
@@ -102,7 +103,7 @@ function slotData_() {
       nota: r.nota ? { t: r.nota, by: r.nota_oleh, at: r.nota_masa } : null,
       tiada_publisiti: r.tiada_publisiti ? { by: r.tiada_publisiti_oleh, at: r.tiada_publisiti_masa } : null,
       priority: r.priority ? { by: r.priority_oleh, at: r.priority_masa } : null,
-      ubah: r.ubah ? { v: r.ubah, by: r.ubah_oleh, at: r.ubah_masa } : null
+      ubah: r.ubah ? { v: r.ubah, by: r.ubah_oleh, at: r.ubah_masa, r: r.ubah_sebab || '', n: r.ubah_nota || '' } : null
     };
   });
   return { tugasan: tug, status: st };
@@ -155,12 +156,14 @@ function nota_(b) {
 function ubah_(b) {
   if (!SLOT_RE.test(b.slot)) throw new Error('bad');
   const v = String(b.v || ''), isArr = /^arr-/.test(b.slot);
-  if (v) {
+  const why = UBAH_R.indexOf(String(b.r || '')) >= 0 ? String(b.r || '') : '', note = str_(b.n, 200).trim();
+  if (v === 'keep') { if (!why && !note) throw new Error('bad'); }
+  else if (v) {
     const m = (isArr ? UBAH_A : UBAH_J).exec(v);
     if (!m || (!isArr && Number(m[4]) * 60 + Number(m[5]) <= Number(m[2]) * 60 + Number(m[3]))) throw new Error('bad');
   }
   ensureHeader_('Status');
-  upsert_('Status', b.slot, { slot: str_(b.label, 200), ubah: v, ubah_oleh: v ? str_(b.by, 60) : '', ubah_masa: v ? now_() : '' });
+  upsert_('Status', b.slot, { slot: str_(b.label, 200), ubah: v, ubah_oleh: v ? str_(b.by, 60) : '', ubah_masa: v ? now_() : '', ubah_sebab: v ? why : '', ubah_nota: v ? note : '' });
   bump_('REV');
   return { ok: true };
 }
