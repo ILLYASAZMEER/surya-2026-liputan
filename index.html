@@ -375,7 +375,8 @@ dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .dacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .dacts .sp-l{margin-right:auto}
 .err{margin:0;color:var(--d2);font-size:14px}.err:empty{display:none}
-.plist{display:grid;gap:4px;max-height:46dvh;overflow:auto}
+.plist{display:flex;flex-direction:column;gap:4px;max-height:46dvh;overflow:auto}
+.plist>label{flex:none}
 .plist label,.chk{display:flex!important;align-items:center;gap:10px;min-height:48px;padding:4px 8px;border-radius:12px;border:1px solid var(--line);font-weight:500!important;cursor:pointer}
 #fCtext{width:100%;min-height:240px;font:14px/1.5 var(--bf);border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
