@@ -479,6 +479,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
    <div class="filters">
     <label>Petugas<select id="fCrew"><option value="">Semua petugas</option></select></label>
     <label class="tog"><input type="checkbox" id="fPrep"> Sembunyikan sesi persediaan</label>
+    <label class="tog"><input type="checkbox" id="fUji"> Sembunyikan pengujian gelanggang</label>
     <label class="tog"><input type="checkbox" id="fPrio"> PRIORITY sahaja</label>
     <label class="tog"><input type="checkbox" id="fSwk"> JKR Sarawak bertanding</label>
     <button class="btn me" id="meBtn" type="button">Nama saya: <b id="meName">belum dipilih</b></button>
@@ -515,6 +516,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
     <label class="tog"><input type="checkbox" id="kArr"> Ketibaan</label>
     <label class="tog"><input type="checkbox" id="kEv"> Perlawanan &amp; majlis</label>
     <label class="tog"><input type="checkbox" id="kPrep"> Sesi persediaan</label>
+    <label class="tog"><input type="checkbox" id="kUji"> Pengujian gelanggang</label>
     <label>Petugas<select id="kCrew" data-keep="kcrew"></select></label>
    </div>
    <div class="adays" id="kDays" role="group" aria-label="Pilih tarikh" hidden></div>
@@ -801,7 +803,9 @@ const nowK = () => {
 const liveDay = () => { const n = nowK(); return (n.y === 2026 && n.mo === 12 && n.d >= 1 && n.d <= 5) ? n.d : 0; };
 const nowKey = () => { const n = nowK(), t = n.y * 10000 + n.mo * 100 + n.d; return t < 20261201 ? -1 : t > 20261205 ? 1e9 : n.d * 1440 + n.min; };
 const saved = store.get('f', {});
-const st = {day: liveDay() || (Number.isInteger(saved.day) ? saved.day : 1), sport: SP[saved.sport] ? saved.sport : '', crew: saved.crew || '', hidePrep: !!saved.hidePrep, prio: !!saved.prio, swk: !!saved.swk};
+const st = {day: liveDay() || (Number.isInteger(saved.day) ? saved.day : 1), sport: SP[saved.sport] ? saved.sport : '', crew: saved.crew || '', hidePrep: !!saved.hidePrep, hideUji: !!saved.hideUji, prio: !!saved.prio, swk: !!saved.swk};
+/* slot pengujian gelanggang / padang / court / arena */
+const isUji = e => e.k === 'prep' && /pengujian/i.test(e.ti || '');
 const open = new Set(), drafts = {};
 let P = {}, T = {}, C = {};
 let me = store.get('me', '') || '', pin = store.get('pin', '') || '';
@@ -910,16 +914,16 @@ function waLink(tel) {
 const nowStr = () => new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Kuching', day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(new Date()).replace(',', '');
 let toastT;
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
-const persist = () => store.set('f', {day: st.day, sport: st.sport, crew: st.crew, hidePrep: st.hidePrep, prio: st.prio, swk: st.swk});
+const persist = () => store.set('f', {day: st.day, sport: st.sport, crew: st.crew, hidePrep: st.hidePrep, hideUji: st.hideUji, prio: st.prio, swk: st.swk});
 const pct = (a, n) => n ? Math.round(a / n * 100) : 0;
 const meter = (a, n, c) => `<div class="meter" style="--p:${pct(a, n)}%;--bc:var(${c})"></div>`;
 const view = () => location.hash === '#petugas' ? 'petugas' : location.hash === '#dashboard' ? 'dashboard' : location.hash === '#ketibaan' ? 'ketibaan' : location.hash === '#kalendar' ? 'kalendar' : 'jadual';
 
 function visible() {
   return EV.filter(e => (!st.day || e.d === st.day) && (!st.sport || e.s === st.sport)
-    && (!st.crew || (st.crew === 'x' ? noCov(e.id) : st.crew === '-' ? !crewOf(e.id).length && !noCov(e.id) : crewOf(e.id).includes(st.crew))) && !(st.hidePrep && e.k === 'prep') && (!st.prio || itemsOf(e.id).priority) && (!st.swk || e.swk));
+    && (!st.crew || (st.crew === 'x' ? noCov(e.id) : st.crew === '-' ? !crewOf(e.id).length && !noCov(e.id) : crewOf(e.id).includes(st.crew))) && !(st.hidePrep && e.k === 'prep') && !(st.hideUji && isUji(e)) && (!st.prio || itemsOf(e.id).priority) && (!st.swk || e.swk));
 }
-const scope = () => EV.filter(e => (!st.day || e.d === st.day) && !(st.hidePrep && e.k === 'prep'));
+const scope = () => EV.filter(e => (!st.day || e.d === st.day) && !(st.hidePrep && e.k === 'prep') && !(st.hideUji && isUji(e)));
 function tally(list) {
   const r = {n: list.length, a: 0, x: 0, dr: 0, pb: 0, nt: 0, np: 0, pr: 0, pa: 0};
   list.forEach(e => { const it = itemsOf(e.id), na = noCov(e.id); if (crewOf(e.id).length) r.a++; else if (na) r.x++; if (it.drive) r.dr++; if (it.tiada_publisiti) r.np++; else if (it.publisiti) r.pb++; if (it.priority) { r.pr++; if (!crewOf(e.id).length && !na) r.pa++; } if (notaOf(e.id) && notaOf(e.id).t.trim()) r.nt++; });
@@ -938,10 +942,10 @@ function renderNow() {
   } else if (today > 20261205) {
     el.innerHTML = `<div class="stats"><div class="stat"><b>Tamat</b><span>Terima kasih, pasukan Coverage SURYA 2026</span></div></div>`;
   } else {
-    const todays = EV.filter(e => e.d === n.d);
+    const todays = EV.filter(e => e.d === n.d && !(st.hideUji && isUji(e)));
     const live = todays.filter(e => mins(e.t0) <= n.min && n.min < mins(e.t1));
     let next = todays.filter(e => mins(e.t0) > n.min).slice(0, 3), nextLbl = 'Seterusnya hari ini';
-    if (!next.length && n.d < 5) { next = EV.filter(e => e.d === n.d + 1).slice(0, 3); nextLbl = 'Esok, ' + DAYS[n.d + 1].h; }
+    if (!next.length && n.d < 5) { next = EV.filter(e => e.d === n.d + 1 && !(st.hideUji && isUji(e))).slice(0, 3); nextLbl = 'Esok, ' + DAYS[n.d + 1].h; }
     const li = e => `<li><b>${e.t0}</b>${esc(SP[e.s])} — ${esc(e.ti)} <span class="lv">· ${esc(short(e.v))}</span></li>`;
     el.innerHTML = `<div class="livebox"><div><h4><span class="pulse"></span>Sedang berlangsung (${live.length})</h4><ul>${live.slice(0, 3).map(li).join('') || '<li style="color:var(--mut)">Tiada slot pada masa ini</li>'}${live.length > 3 ? `<li style="color:var(--mut)">+${live.length - 3} lagi — lihat jadual di bawah</li>` : ''}</ul></div><div><h4>${nextLbl}</h4><ul>${next.map(li).join('') || '<li style="color:var(--mut)">Tiada lagi slot</li>'}</ul></div></div>`;
   }
@@ -1058,7 +1062,7 @@ function renderDash() {
   const base = scope(), t = tally(base);
   const where = st.day ? `${DAYS[st.day].h} ${st.day} Dis` : 'Keseluruhan';
   $('#dTitle').textContent = `${where}: ${t.dr} daripada ${t.n} slot sudah dimuat naik ke Drive`;
-  $('#dSub').textContent = `${t.pb} daripada ${t.pn} slot sudah dipublisitikan (${t.np} tidak memerlukan publisiti) · ${t.pr} slot PRIORITY (JKR Sarawak bertanding)${t.pa ? ', ' + t.pa + ' belum ada petugas' : ''} · ${t.n - t.a - t.x} slot belum ada petugas${t.x ? ' · ' + t.x + ' slot Tiada liputan' : ''} · ${t.nt} slot ada nota${st.hidePrep ? ' · sesi persediaan tidak dikira' : ''}`;
+  $('#dSub').textContent = `${t.pb} daripada ${t.pn} slot sudah dipublisitikan (${t.np} tidak memerlukan publisiti) · ${t.pr} slot PRIORITY (JKR Sarawak bertanding)${t.pa ? ', ' + t.pa + ' belum ada petugas' : ''} · ${t.n - t.a - t.x} slot belum ada petugas${t.x ? ' · ' + t.x + ' slot Tiada liputan' : ''} · ${t.nt} slot ada nota${st.hidePrep ? ' · sesi persediaan tidak dikira' : st.hideUji ? ' · pengujian gelanggang tidak dikira' : ''}`;
   const tile = (lbl, a, n, c) => `<div class="tile"><span>${lbl}</span><b>${a}<small>/ ${n}</small></b>${meter(a, n, c)}</div>`;
   $('#dTiles').innerHTML = `<div class="tile"><span>Slot liputan</span><b>${t.n}</b><span style="font-weight:500">${t.n - base.filter(e => e.k === 'prep').length} perlawanan/majlis</span></div>`
     + tile('Ada petugas', t.a, t.nc, '--c-crew') + tile('Gambar di Drive', t.dr, t.n, '--c-drive') + tile('Publisiti', t.pb, t.pn, '--c-pub');
@@ -1506,6 +1510,7 @@ $('#sports').addEventListener('click', ev => {
 });
 $('#fCrew').addEventListener('change', ev => { st.crew = ev.target.value; persist(); renderList(); });
 $('#fPrep').addEventListener('change', ev => { st.hidePrep = ev.target.checked; persist(); renderList(); });
+$('#fUji').addEventListener('change', ev => { st.hideUji = ev.target.checked; persist(); renderList(); renderNow(); });
 $('#fPrio').addEventListener('change', ev => { st.prio = ev.target.checked; persist(); renderList(); });
 $('#fSwk').addEventListener('change', ev => { st.swk = ev.target.checked; persist(); renderList(); });
 $('#meBtn').addEventListener('click', () => askMe(null));
@@ -1822,7 +1827,7 @@ $('#aCopy').addEventListener('click', async () => {
   catch (e) { $('#fCtext').value = txt; $('#dC').showModal(); $('#fCtext').select(); }
 });
 /* ---------- kalendar (ketibaan + jadual) ---------- */
-const kal = Object.assign({m: 'minggu', d: '', arr: true, ev: true, prep: false, crew: ''}, store.get('kal', {}));
+const kal = Object.assign({m: 'minggu', d: '', arr: true, ev: true, prep: false, uji: !!store.get('kal', {}).prep, crew: ''}, store.get('kal', {}));
 const kSave = () => store.set('kal', kal);
 const kDates = () => [...new Set(ADATES.concat(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']))].sort();
 const kToday = () => { const n = nowK(); return `${n.y}-${String(n.mo).padStart(2, '0')}-${String(n.d).padStart(2, '0')}`; };
@@ -1830,7 +1835,7 @@ const KPX = 1.1;
 function kItems() {
   const out = [], c = kal.crew;
   if (kal.ev) EV.forEach(e => {
-    if (!kal.prep && e.k === 'prep') return;
+    if (isUji(e) ? !kal.uji : !kal.prep && e.k === 'prep') return; /* pengujian gelanggang ada togol sendiri */
     const crew = crewOf(e.id); if (c && !crew.includes(c)) return;
     out.push({id: e.id, kind: 'ev', date: dkey(e), a: mins(e.t0), b: Math.max(mins(e.t1), mins(e.t0) + 30), t: e.t0, t1: e.oe ? 'tamat' : e.t1, s: e.s, lane: e.s,
       title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, ov: ovOf(e) ? (ovDl(e) ? 'dl' : 'ch') : '', crew, na: noCov(e.id), pb: !!itemsOf(e.id).publisiti, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
@@ -1855,7 +1860,7 @@ function renderKal() {
   const dates = kDates(), items = kItems(), today = kToday();
   if (!kal.d || !dates.includes(kal.d)) kal.d = dates.includes(today) ? today : (items[0] && items[0].date) || dates[0];
   document.querySelectorAll('[data-km]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.km === kal.m)));
-  $('#kArr').checked = kal.arr; $('#kEv').checked = kal.ev; $('#kPrep').checked = kal.prep;
+  $('#kArr').checked = kal.arr; $('#kEv').checked = kal.ev; $('#kPrep').checked = kal.prep; $('#kUji').checked = kal.uji;
   const ids = sortedP(), oh = '<option value="">Semua (tanpa tapisan petugas)</option>' + ids.map(id => `<option value="${esc(id)}">${esc(P[id].nama || 'Petugas')}</option>`).join('');
   const sel = $('#kCrew'); if (sel.dataset.h !== oh) { sel.innerHTML = oh; sel.dataset.h = oh; }
   if (kal.crew && !P[kal.crew] && dbState === 'ok') kal.crew = '';
@@ -1913,8 +1918,8 @@ function kJump(kind, id) {
     setTimeout(() => { const el = document.querySelector(`[data-aid="${id}"]`); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); } }, 80);
   } else {
     const e = EV.find(x => x.id === id); if (!e) return;
-    st.day = e.d; st.sport = ''; st.crew = ''; st.prio = false; st.swk = false; if (e.k === 'prep') st.hidePrep = false;
-    $('#fPrep').checked = st.hidePrep; $('#fPrio').checked = st.prio; $('#fSwk').checked = st.swk; persist();
+    st.day = e.d; st.sport = ''; st.crew = ''; st.prio = false; st.swk = false; if (e.k === 'prep') st.hidePrep = false; if (isUji(e)) st.hideUji = false;
+    $('#fPrep').checked = st.hidePrep; $('#fUji').checked = st.hideUji; $('#fPrio').checked = st.prio; $('#fSwk').checked = st.swk; persist();
     location.hash = '#jadual';
     setTimeout(() => { const el = document.querySelector(`.ev[data-id="${id}"]`); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); } }, 80);
   }
@@ -1925,7 +1930,7 @@ $('#v-kalendar').addEventListener('click', ev => {
   const g = ev.target.closest('[data-kgo]'); if (g) { kal.m = 'hari'; kal.d = g.dataset.kgo; kSave(); renderKal(); $('#v-kalendar').scrollIntoView({block: 'start'}); return; }
   const it = ev.target.closest('[data-kid]'); if (it) kJump(it.dataset.kk, it.dataset.kid);
 });
-['kArr', 'kEv', 'kPrep'].forEach(idn => $('#' + idn).addEventListener('change', ev => { kal[{kArr: 'arr', kEv: 'ev', kPrep: 'prep'}[idn]] = ev.target.checked; kSave(); renderKal(); }));
+['kArr', 'kEv', 'kPrep', 'kUji'].forEach(idn => $('#' + idn).addEventListener('change', ev => { kal[{kArr: 'arr', kEv: 'ev', kPrep: 'prep', kUji: 'uji'}[idn]] = ev.target.checked; kSave(); renderKal(); }));
 $('#kCrew').addEventListener('change', ev => { kal.crew = ev.target.value; kSave(); renderKal(); });
 /* ---------- gambar petugas ---------- */
 function aCountSel() {
@@ -2046,7 +2051,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListe
 renderInst();
 
 /* ---------- boot ---------- */
-$('#fPrep').checked = st.hidePrep;
+$('#fPrep').checked = st.hidePrep; $('#fUji').checked = st.hideUji;
 $('#fPrio').checked = st.prio;
 $('#fSwk').checked = st.swk;
 renderNow();
