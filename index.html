@@ -1541,16 +1541,26 @@ const waTag = x => { const u = ovOf(x); if (!u) return ''; const df = ovDiff(x);
 const waCrew = (id, names) => noCov(id) ? '🚫 Tiada liputan' : names.length ? '👤 ' + names.join(', ') : '👤 _Belum ada petugas_';
 function summary() {
   const list = visible();
-  let out = '*JADUAL LIPUTAN SURYA 2026*\nPasukan Coverage · Media Sosial JKR Sarawak', d0 = 0;
+  let out = '*JADUAL LIPUTAN SURYA 2026*\nPasukan Coverage · Media Sosial JKR Sarawak';
   if (st.crew && P[st.crew]) out += `\n👤 Tugasan: *${P[st.crew].nama}*`;
-  if (st.sport) out += `\n${SPE[st.sport] || '•'} Sukan: *${SP[st.sport]}*`;
-  list.forEach(e => {
-    if (e.d !== d0) { out += `\n\n📅 *${DAYS[e.d].h.toUpperCase()}, ${e.d} DIS 2026*\n${WA_LINE}`; d0 = e.d; }
-    const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean), ti = dispTi(e);
-    out += `\n\n*${e.t0}–${e.oe ? 'tamat' : e.t1}*  ${SPE[e.s] || '•'} ${SP[e.s]}${e.no ? ' ' + e.no : ''}${isPrio(e) ? ' · ⭐ *PRIORITY*' : ''}${waTag(e)}`
-      + `\n${ti}${e.swk && !/sarawak/i.test(ti) ? ' (JKR Sarawak)' : ''}`
-      + `\n📍 ${short(e.v)}`
-      + `\n${waCrew(e.id, crew)}`;
+  [...new Set(list.map(e => e.d))].forEach(d => {
+    out += `\n\n📅 *${DAYS[d].h.toUpperCase()}, ${d} DIS 2026*\n${WA_LINE}`;
+    const dl = list.filter(e => e.d === d);
+    /* susun ikut sukan (turutan sama seperti butang sukan), dalam setiap sukan ikut masa */
+    Object.keys(SP).filter(s => dl.some(e => e.s === s)).forEach(s => {
+      const sl = dl.filter(e => e.s === s).sort((a, b) => mins(a.t0) - mins(b.t0) || mins(a.t1) - mins(b.t1));
+      const vs = [...new Set(sl.map(e => short(e.v)))], oneV = vs.length === 1;
+      const ids = [...new Set(sl.flatMap(e => noCov(e.id) ? [] : crewOf(e.id)))].filter(id => P[id]);
+      out += `\n\n${SPE[s] || '•'} *${SP[s].toUpperCase()}*${oneV ? `\n📍 ${vs[0]}` : ''}`;
+      out += ids.length ? '\n👥 *Petugas:*\n' + ids.map(id => `• ${P[id].nama || 'Petugas'}${P[id].telefon ? ' — ' + P[id].telefon : ''}`).join('\n') : '\n👥 _Belum ada petugas_';
+      sl.forEach(e => {
+        const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean), ti = dispTi(e);
+        out += `\n\n*${e.t0}–${e.oe ? 'tamat' : e.t1}*${e.no ? ' · ' + e.no : ''}${isPrio(e) ? ' · ⭐ *PRIORITY*' : ''}${waTag(e)}`
+          + `\n${ti}${e.swk && !/sarawak/i.test(ti) ? ' (JKR Sarawak)' : ''}`
+          + (oneV ? '' : `\n📍 ${short(e.v)}`)
+          + `\n${waCrew(e.id, crew)}`;
+      });
+    });
   });
   if (!list.length) out += '\n\nTiada slot dalam tapisan ini.';
   return out + '\n\n🔗 Jadual penuh: ' + location.href.split('#')[0];
