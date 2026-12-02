@@ -97,6 +97,13 @@ select,input[type=text],input[type=tel],input:not([type]){min-height:44px;font-s
 .filters #copyBtn{margin-left:auto}
 .btn.me b{font-weight:700;color:var(--mar)}
 .counts{margin:16px 0 6px;color:var(--mut);font-size:15px}
+.gapb{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin:2px 0 10px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.gapb .gi{font-weight:800}
+.gapb .gs{color:var(--mut)}
+.gapb.warn{background:light-dark(#fff4e0,#3a2a12);border-color:light-dark(#f0b35a,#8a5a1c);color:light-dark(#8a4b00,#ffcc80)}
+.gapb.ok{color:light-dark(#2e7d32,#a5d6a7);cursor:default}
+.gapb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gapb.on .gs{color:inherit}
 .btn,.ghost,.pri,.lnk{min-height:44px;border-radius:12px;padding:0 16px;cursor:pointer;font-weight:600;border:1px solid var(--line);background:var(--card)}
 .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .danger{color:var(--d2)}
@@ -487,6 +494,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
    </div>
    <div class="notice" id="notice"></div>
    <p class="counts" id="count"></p>
+   <button class="gapb" id="gapBtn" type="button"></button>
    <div id="list"></div>
   </div>
  </section>
@@ -503,6 +511,7 @@ footer ul{margin:6px 0 0;padding-left:20px}
    </div>
    <div class="syncres" id="aSyncRes" hidden role="status"></div>
    <p class="counts" id="aCount"></p>
+   <button class="gapb" id="aGapBtn" type="button"></button>
    <div id="aList"></div>
   </div>
  </section>
@@ -1024,6 +1033,16 @@ function keepFocus(fn) {
   fn();
   if (key) { const t = document.querySelector(`[data-keep="${CSS.escape(key)}"]`); if (t && t !== a) { t.focus(); if (sel) try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
 }
+/* butang pantas: slot yang belum ada petugas (yang ditanda Tiada liputan tidak dikira) */
+function gapBtnHtml(n, on, what) {
+  return on ? `<span class="gi">✕</span> Tutup tapisan <b>Belum ada petugas</b>`
+    : n ? `<span class="gi">⚠</span> <b>${n}</b> ${what} belum ada petugas <span class="gs">— semak</span>`
+    : `<span class="gi">✓</span> Semua ${what} sudah ada petugas atau ditanda Tiada liputan`;
+}
+function renderGap() {
+  const keep = st.crew, on = keep === '-'; st.crew = '-'; const n = visible().length; st.crew = keep;
+  const b = $('#gapBtn'); b.innerHTML = gapBtnHtml(n, on, 'slot'); b.className = 'gapb' + (on ? ' on' : n ? ' warn' : ' ok'); b.disabled = !on && !n; b.setAttribute('aria-pressed', String(on));
+}
 function renderList() {
   if (view() !== 'jadual') return;
   keepFocus(() => {
@@ -1031,6 +1050,7 @@ function renderList() {
     const n = list.length, nPrep = list.filter(e => e.k === 'prep').length;
     const nPr = list.filter(e => itemsOf(e.id).priority).length;
     $('#count').textContent = n ? `${n} slot${st.day ? ' pada ' + DAYS[st.day].h + ' ' + st.day + ' Dis' : ''} · ${n - nPrep} perlawanan/majlis · ${nPrep} persediaan${nPr ? ' · ' + nPr + ' PRIORITY' : ''}` : '';
+    renderGap();
     if (!n) { $('#list').innerHTML = `<p class="empty-list">Tiada slot untuk tapisan ini.${st.prio ? ' Belum ada slot ditanda PRIORITY.' : ''}${st.swk ? ' Tiada perlawanan JKR Sarawak dalam tapisan ini.' : ''}${st.crew === 'x' ? ' Tiada slot ditanda Tiada liputan.' : st.crew === '-' ? ' Semua slot dalam tapisan ini sudah ada petugas atau ditanda Tiada liputan.' : st.crew ? ' Petugas ini belum ditetapkan pada mana-mana slot dalam tapisan ini.' : ''}</p>`; return; }
     let h = '', lastD = 0, lastT = '';
     list.forEach(e => {
@@ -1520,6 +1540,7 @@ $('#sports').addEventListener('click', ev => {
   st.sport = b.dataset.sport; persist(); renderSports(); renderList();
 });
 $('#fCrew').addEventListener('change', ev => { st.crew = ev.target.value; persist(); renderList(); });
+$('#gapBtn').addEventListener('click', () => { st.crew = st.crew === '-' ? '' : '-'; $('#fCrew').value = st.crew; persist(); renderList(); });
 $('#fPrep').addEventListener('change', ev => { st.hidePrep = ev.target.checked; persist(); renderList(); });
 $('#fUji').addEventListener('change', ev => { st.hideUji = ev.target.checked; persist(); renderList(); renderNow(); });
 $('#fPrio').addEventListener('change', ev => { st.prio = ev.target.checked; persist(); renderList(); });
@@ -1674,6 +1695,8 @@ const aList = () => ARR.filter(a => (!aday || a.date === aday) && (!acrew || (ac
 const paxSum = l => l.reduce((t, a) => t + (a.pax || 0), 0);
 function renderArr() {
   if (!ARR.length) return;
+  { const on = acrew === '-', n = ARR.filter(a => (!aday || a.date === aday) && !crewOf(a.id).length && !noCov(a.id)).length, b = $('#aGapBtn');
+    b.innerHTML = gapBtnHtml(n, on, 'ketibaan'); b.className = 'gapb' + (on ? ' on' : n ? ' warn' : ' ok'); b.disabled = !on && !n; b.setAttribute('aria-pressed', String(on)); }
   $('#aSub').innerHTML = `Masa ketibaan penerbangan setiap kontinjen ke Kuching mengikut <b>Master Tracker Accommodation SURYA 2026</b> (tab ARRIVAL (TIME IN ORDER)); no. penerbangan daripada tab zon. JKR Sarawak (tuan rumah) tidak tersenarai. Kotak kuning menandakan maklumat yang berbeza dalam tracker — sila sahkan dengan urus setia penginapan. ` +
     (arrMeta ? `<b>Disegerak daripada tracker ${esc(arrMeta.at || '')}</b>${arrMeta.by ? ' oleh ' + esc(arrMeta.by) : ''} · fail tracker dikemas kini ${esc(arrMeta.mod || '')}.` : `Dikemas kini ${esc(DATA.arrUpdated || '')}.`);
   $('#aSync').hidden = false;
@@ -1731,6 +1754,7 @@ $('#aDays').addEventListener('click', ev => {
   aday = b.dataset.ad; store.set('ad', aday || null); renderArr();
 });
 $('#aCrew').addEventListener('change', ev => { acrew = ev.target.value; store.set('ac', acrew || null); renderArr(); });
+$('#aGapBtn').addEventListener('click', () => { acrew = acrew === '-' ? '' : '-'; $('#aCrew').value = acrew; store.set('ac', acrew || null); renderArr(); });
 $('#aList').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const row = b.closest('[data-aid]'); if (!row) return;
@@ -1852,12 +1876,12 @@ function kItems() {
   const out = [], c = kal.crew;
   if (kal.ev) EV.forEach(e => {
     if (isUji(e) ? !kal.uji : !kal.prep && e.k === 'prep') return; /* pengujian gelanggang ada togol sendiri */
-    const crew = crewOf(e.id); if (c && !crew.includes(c)) return;
+    const crew = crewOf(e.id); if (c === '-' ? crew.length || noCov(e.id) : c && !crew.includes(c)) return;
     out.push({id: e.id, kind: 'ev', date: dkey(e), a: mins(e.t0), b: Math.max(mins(e.t1), mins(e.t0) + 30), t: e.t0, t1: e.oe ? 'tamat' : e.t1, s: e.s, lane: e.s,
       title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, ov: ovOf(e) ? (ovDl(e) ? 'dl' : 'ch') : '', crew, na: noCov(e.id), pb: !!itemsOf(e.id).publisiti, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
   });
   if (kal.arr) ARR.forEach(a => {
-    const crew = crewOf(a.id); if (c && !crew.includes(c)) return;
+    const crew = crewOf(a.id); if (c === '-' ? crew.length || noCov(a.id) : c && !crew.includes(c)) return;
     out.push({id: a.id, kind: 'arr', date: a.date, a: mins(a.t), b: mins(a.t) + 40, t: a.t, t1: '', s: a.s[0] || 'majlis', lane: 'arr',
       title: a.k, sub: (a.f ? a.f + ' · ' : '') + a.pax + ' peserta', crew, na: noCov(a.id), pb: isPubA(a.id), sports: a.s, ov: ovOf(a) ? (ovDl(a) ? 'dl' : 'ch') : ''});
   });
@@ -1877,9 +1901,9 @@ function renderKal() {
   if (!kal.d || !dates.includes(kal.d)) kal.d = dates.includes(today) ? today : (items[0] && items[0].date) || dates[0];
   document.querySelectorAll('[data-km]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.km === kal.m)));
   $('#kArr').checked = kal.arr; $('#kEv').checked = kal.ev; $('#kPrep').checked = kal.prep; $('#kUji').checked = kal.uji;
-  const ids = sortedP(), oh = '<option value="">Semua (tanpa tapisan petugas)</option>' + ids.map(id => `<option value="${esc(id)}">${esc(P[id].nama || 'Petugas')}</option>`).join('');
+  const ids = sortedP(), oh = '<option value="">Semua (tanpa tapisan petugas)</option><option value="-">Belum ada petugas</option>' + ids.map(id => `<option value="${esc(id)}">${esc(P[id].nama || 'Petugas')}</option>`).join('');
   const sel = $('#kCrew'); if (sel.dataset.h !== oh) { sel.innerHTML = oh; sel.dataset.h = oh; }
-  if (kal.crew && !P[kal.crew] && dbState === 'ok') kal.crew = '';
+  if (kal.crew && kal.crew !== '-' && !P[kal.crew] && dbState === 'ok') kal.crew = '';
   if (sel.value !== kal.crew) sel.value = kal.crew;
   const cnt = d => { const l = items.filter(i => i.date === d); return {e: l.filter(i => i.kind === 'ev').length, a: l.filter(i => i.kind === 'arr').length}; };
   const dlabel = ds => { const i = adI(ds); return {i, txt: `${i.h}, ${i.d} ${i.b}`}; };
