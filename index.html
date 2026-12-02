@@ -284,6 +284,7 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(
 .arr.nocov .at,.arr.nocov .ak b{color:light-dark(#c62828,#ff8a80)}
 .arr.nocov.past{opacity:.75}
 .lnk.nob.on{color:light-dark(#c62828,#ff8a80)}
+.lnk.prt small{font-size:10.5px;font-weight:700;opacity:.75;margin-left:2px;text-transform:uppercase;letter-spacing:.04em}
 .pubb{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:light-dark(#e3f3e1,#1d3a1b);color:light-dark(#2e7d32,#a5d6a7);font-weight:800;font-size:11.5px;white-space:nowrap}
 .publ{margin:6px 0 0;padding:6px 10px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb,#43a047 10%,transparent);border:1px solid color-mix(in srgb,#43a047 40%,var(--line))}
 .publ b{color:light-dark(#2e7d32,#a5d6a7)}
@@ -847,7 +848,7 @@ async function pull() {
     if (j.tugasan && !pending) {
       T = j.tugasan || {};
       const o = {};
-      Object.entries(j.status || {}).forEach(([id, v]) => { o[id] = {items: {drive: v.drive, publisiti: v.publisiti, tiada_publisiti: v.tiada_publisiti || null, priority: v.priority || null, tiada_liputan: v.tiada_liputan || null}, nota: v.nota, ubah: v.ubah || null}; });
+      Object.entries(j.status || {}).forEach(([id, v]) => { o[id] = {items: {drive: v.drive, publisiti: v.publisiti, tiada_publisiti: v.tiada_publisiti || null, priority: v.priority || null, tiada_liputan: v.tiada_liputan || null, bukan_priority: v.bukan_priority || null}, nota: v.nota, ubah: v.ubah || null}; });
       C = o; rev = j.rev;
       if (setOv(C)) { deriveEv(); arrOv(); }
     }
@@ -930,12 +931,12 @@ const view = () => location.hash === '#petugas' ? 'petugas' : location.hash === 
 
 function visible() {
   return EV.filter(e => (!st.day || e.d === st.day) && (!st.sport || e.s === st.sport)
-    && (!st.crew || (st.crew === 'x' ? noCov(e.id) : st.crew === '-' ? !crewOf(e.id).length && !noCov(e.id) : crewOf(e.id).includes(st.crew))) && !(st.hidePrep && e.k === 'prep') && !(st.hideUji && isUji(e)) && (!st.prio || itemsOf(e.id).priority) && (!st.swk || e.swk));
+    && (!st.crew || (st.crew === 'x' ? noCov(e.id) : st.crew === '-' ? !crewOf(e.id).length && !noCov(e.id) : crewOf(e.id).includes(st.crew))) && !(st.hidePrep && e.k === 'prep') && !(st.hideUji && isUji(e)) && (!st.prio || isPrio(e)) && (!st.swk || e.swk));
 }
 const scope = () => EV.filter(e => (!st.day || e.d === st.day) && !(st.hidePrep && e.k === 'prep') && !(st.hideUji && isUji(e)));
 function tally(list) {
   const r = {n: list.length, a: 0, x: 0, dr: 0, pb: 0, nt: 0, np: 0, pr: 0, pa: 0};
-  list.forEach(e => { const it = itemsOf(e.id), na = noCov(e.id); if (crewOf(e.id).length) r.a++; else if (na) r.x++; if (it.drive) r.dr++; if (it.tiada_publisiti) r.np++; else if (it.publisiti) r.pb++; if (it.priority) { r.pr++; if (!crewOf(e.id).length && !na) r.pa++; } if (notaOf(e.id) && notaOf(e.id).t.trim()) r.nt++; });
+  list.forEach(e => { const it = itemsOf(e.id), na = noCov(e.id); if (crewOf(e.id).length) r.a++; else if (na) r.x++; if (it.drive) r.dr++; if (it.tiada_publisiti) r.np++; else if (it.publisiti) r.pb++; if (isPrio(e)) { r.pr++; if (!crewOf(e.id).length && !na) r.pa++; } if (notaOf(e.id) && notaOf(e.id).t.trim()) r.nt++; });
   r.pn = r.n - r.np; r.nc = r.n - r.x; /* slot yang perlu liputan */
   return r;
 }
@@ -1003,14 +1004,15 @@ function card(e) {
   const fxw = e.fx.length === 1 && e.fx[0].t !== e.t0 ? `<p class="warn"><b>Fixtures SURYA26:</b> mula ${esc(e.fx[0].t)}${f1 ? '' : ' · ' + esc(e.fx[0].teams)}</p>` : '';
   const fxl = e.fx.length > 1 || (e.fx.length === 1 && !f1) ? `<details class="fxd"${e.swk || e.fx.length <= 4 ? ' open' : ''}><summary>${e.fx.length} perlawanan (Fixtures SURYA26)${e.swk ? ' · <b class="swkt">JKR Sarawak bertanding</b>' : ''}</summary><ul class="ms fx">${e.fx.map(f => `<li class="${hasSwk(f.teams) ? 'swk-r' : ''}"><span>${esc(f.t)} · ${esc(f.st)}</span><b>${swkHtml(f.teams)}</b></li>`).join('')}</ul></details>` : '';
   const na = noCov(e.id), naBy = na ? it.tiada_liputan : null;
-  return `<article class="ev ${e.k}${it.priority ? ' prio' : ''}${na ? ' nocov' : ''}" data-id="${e.id}" style="--sc:${SC[e.s]}">
-<div class="eh"><div><div class="r1"><span class="sp">${esc(SP[e.s])}</span><span class="tt${e.o ? ' chg' : ''}${ovDl(e) ? ' dl' : ''}">${e.t0}–${e.oe ? 'tamat' : e.t1}</span>${ovBadge(e)}${e.swk ? '<span class="swk">JKR Sarawak</span>' : ''}${it.priority ? '<span class="prb">PRIORITY</span>' : ''}${badge ? `<span class="fin">${badge}</span>` : ''}</div>
+  const pr = prioOf(e);
+  return `<article class="ev ${e.k}${pr ? ' prio' : ''}${na ? ' nocov' : ''}" data-id="${e.id}" style="--sc:${SC[e.s]}">
+<div class="eh"><div><div class="r1"><span class="sp">${esc(SP[e.s])}</span><span class="tt${e.o ? ' chg' : ''}${ovDl(e) ? ' dl' : ''}">${e.t0}–${e.oe ? 'tamat' : e.t1}</span>${ovBadge(e)}${e.swk ? '<span class="swk">JKR Sarawak</span>' : ''}${pr ? '<span class="prb">PRIORITY</span>' : ''}${badge ? `<span class="fin">${badge}</span>` : ''}</div>
 <p class="venue">${esc(VN[e.v])}</p></div><img class="mas" src="${MAS(e.s)[e.mi]}" alt="Maskot ${e.mi ? 'Mimi' : 'Belang'} — ${esc(SP[e.s])}" loading="lazy"></div>
 <h3>${swkHtml(ti)}</h3>
 ${meta ? `<p class="meta">${meta}</p>` : ''}
 ${e.w ? `<p class="warn"><b>Nota sumber:</b> ${esc(e.w)}</p>` : ''}${fxw}${fxl}${srcL}${ovL}
 ${e.m.length ? `<ul class="ms">${e.m.map(x => `<li><span>${esc(x[0])}</span><b>${esc(x[1])}</b>${x[2] ? `<i>${esc(x[2])}</i>` : ''}</li>`).join('')}</ul>` : ''}
-<div class="ft"><div class="crew">${na ? `<span class="ncb">TIADA LIPUTAN</span>${naBy && naBy.by ? `<span class="ncw">oleh ${esc(naBy.by)}${naBy.at ? ' · ' + esc(naBy.at) : ''}</span>` : ''}` : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${it.priority ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!it.priority}" title="JKR Sarawak bertanding">${it.priority ? '★ PRIORITY' : '☆ Priority'}</button><button class="lnk" type="button" data-act="none">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button><button class="lnk" type="button" data-act="time">Ubah masa</button>` : ''}</div>
+<div class="ft"><div class="crew">${na ? `<span class="ncb">TIADA LIPUTAN</span>${naBy && naBy.by ? `<span class="ncw">oleh ${esc(naBy.by)}${naBy.at ? ' · ' + esc(naBy.at) : ''}</span>` : ''}` : crew.length ? crew.map(p => `<span class="chip">${av(P[p], 32)}${esc(P[p].nama || 'Petugas')}</span>`).join('') : '<span class="none">Belum ada petugas</span>'}${isAdmin ? `<button class="lnk" type="button" data-act="assign">Tetapkan</button><button class="lnk prt${pr ? ' on' : ''}" type="button" data-act="prio" aria-pressed="${!!pr}" title="${esc(prioTip(e))}">${pr ? '★ PRIORITY' + (pr.src === 'auto' ? ' <small>auto</small>' : '') : '☆ Priority'}</button><button class="lnk" type="button" data-act="none">${na ? 'Batal "Tiada liputan"' : 'Tiada liputan'}</button><button class="lnk" type="button" data-act="time">Ubah masa</button>` : ''}</div>
 <button class="ckb" type="button" data-act="ck" aria-expanded="${isOpen}" aria-label="Status liputan"><span class="st dr${it.drive ? ' on' : ''}">Drive</span>${it.tiada_publisiti ? '<span class="st na">Tiada publisiti</span>' : `<span class="st pb${it.publisiti ? ' on' : ''}">Publisiti</span>`}${hasNote ? '<span class="nt">+ Nota</span>' : ''}</button></div>
 ${isOpen ? ckHtml(e, it, nota) : ''}
 </article>`;
@@ -1020,8 +1022,8 @@ function ckHtml(e, it, nota) {
   const dis = ro ? ' disabled' : '';
   const msg = dbState === 'wait' ? 'Memuatkan status pasukan…' : dbState === 'err' ? 'Tidak dapat menghubungi pangkalan data. Semak sambungan internet dan cuba lagi.' : !isAdmin ? 'Status dikemas kini oleh admin sahaja.' : (!me ? 'Pilih "Nama saya" dahulu supaya tanda anda direkodkan dengan nama.' : '');
   const txt = drafts[e.id] ?? (nota ? nota.t : '');
-  const pv = it.priority;
-  return `<div class="ck">${msg ? `<p class="note">${msg}</p>` : ''}<ul><li class="prow"><label><input type="checkbox" data-k="priority"${pv ? ' checked' : ''}${dis}><span class="prb">PRIORITY</span><span>Pasukan JKR Sarawak bertanding — wajib ada liputan</span></label>${pv ? `<small>✓ ${esc(pv.by || 'Admin')}${pv.at ? ' · ' + esc(pv.at) : ''}</small>` : ''}</li>${ITEMS.map(([k, l, num]) => {
+  const pr = prioOf(e), pt = prioTip(e);
+  return `<div class="ck">${msg ? `<p class="note">${msg}</p>` : ''}<ul><li class="prow"><label><input type="checkbox" data-k="priority"${pr ? ' checked' : ''}${dis}><span class="prb">PRIORITY</span><span>Pasukan JKR Sarawak bertanding — wajib ada liputan</span></label>${pt ? `<small>${pr ? '✓ ' : ''}${esc(pt)}</small>` : ''}</li>${ITEMS.map(([k, l, num]) => {
     const v = it[k];
     return `<li${num ? '' : ' class="sub"'}><label><input type="checkbox" data-k="${k}"${v ? ' checked' : ''}${dis}><i${num ? '' : ' class="blank"'}>${num || '·'}</i><span>${esc(l)}</span></label>${v ? `<small>✓ ${esc(v.by || 'Ahli pasukan')}${v.at ? ' · ' + esc(v.at) : ''}</small>` : ''}</li>`;
   }).join('')}</ul>
@@ -1048,7 +1050,7 @@ function renderList() {
   keepFocus(() => {
     const list = visible();
     const n = list.length, nPrep = list.filter(e => e.k === 'prep').length;
-    const nPr = list.filter(e => itemsOf(e.id).priority).length;
+    const nPr = list.filter(isPrio).length;
     $('#count').textContent = n ? `${n} slot${st.day ? ' pada ' + DAYS[st.day].h + ' ' + st.day + ' Dis' : ''} · ${n - nPrep} perlawanan/majlis · ${nPrep} persediaan${nPr ? ' · ' + nPr + ' PRIORITY' : ''}` : '';
     renderGap();
     if (!n) { $('#list').innerHTML = `<p class="empty-list">Tiada slot untuk tapisan ini.${st.prio ? ' Belum ada slot ditanda PRIORITY.' : ''}${st.swk ? ' Tiada perlawanan JKR Sarawak dalam tapisan ini.' : ''}${st.crew === 'x' ? ' Tiada slot ditanda Tiada liputan.' : st.crew === '-' ? ' Semua slot dalam tapisan ini sudah ada petugas atau ditanda Tiada liputan.' : st.crew ? ' Petugas ini belum ditetapkan pada mana-mana slot dalam tapisan ini.' : ''}</p>`; return; }
@@ -1198,6 +1200,30 @@ function toggleItem(eid, k, on) {
   api({a: 'tick', pin, slot: eid, key: k, on, by: me, label: label(e)})
     .then(() => { pending--; rev = ''; pull(); })
     .catch(err => { pending--; const c2 = Object.assign({}, C[eid]); c2.items = Object.assign({}, c2.items); c2.items[k] = before; C[eid] = c2; refreshCard(eid); toast(failMsg(err)); });
+}
+/* PRIORITY: ditanda admin, atau automatik bila JKR Sarawak bertanding — admin boleh untick (bukan_priority) */
+const swkOf = e => !!e.swk || (e.k === 'match' && hasSwk(e.ti || ''));
+function prioOf(e) { const it = itemsOf(e.id); return it.priority ? {src: 'manual', v: it.priority} : swkOf(e) && !it.bukan_priority ? {src: 'auto'} : null; }
+const isPrio = e => !!prioOf(e);
+function prioTip(e) {
+  const it = itemsOf(e.id), pr = prioOf(e);
+  if (pr && pr.src === 'manual') return `${pr.v.by || 'Admin'}${pr.v.at ? ' · ' + pr.v.at : ''}`;
+  if (pr) return 'Automatik — JKR Sarawak bertanding (Fixtures SURYA26). Untick jika salah.';
+  if (swkOf(e) && it.bukan_priority) return `PRIORITY automatik dibatalkan oleh ${it.bukan_priority.by || 'admin'}${it.bukan_priority.at ? ' · ' + it.bukan_priority.at : ''}`;
+  return '';
+}
+function setPrio(eid, on) {
+  const e = EV.find(x => x.id === eid); if (!e) return;
+  if (!isAdmin) { refreshCard(eid); return; }
+  if (!me) { askMe(() => setPrio(eid, on)); refreshCard(eid); return; }
+  const it = itemsOf(eid), sw = swkOf(e);
+  if (on) {
+    if (sw && it.bukan_priority) toggleItem(eid, 'bukan_priority', false); /* kembalikan automatik */
+    else if (!sw && !it.priority) toggleItem(eid, 'priority', true);
+  } else {
+    if (it.priority) toggleItem(eid, 'priority', false);
+    if (sw && !it.bukan_priority) toggleItem(eid, 'bukan_priority', true); /* untick automatik */
+  }
 }
 const noteTimers = {};
 function queueNote(eid, immediate) {
@@ -1521,7 +1547,7 @@ function summary() {
   list.forEach(e => {
     if (e.d !== d0) { out += `\n\n📅 *${DAYS[e.d].h.toUpperCase()}, ${e.d} DIS 2026*\n${WA_LINE}`; d0 = e.d; }
     const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean), ti = dispTi(e);
-    out += `\n\n*${e.t0}–${e.oe ? 'tamat' : e.t1}*  ${SPE[e.s] || '•'} ${SP[e.s]}${e.no ? ' ' + e.no : ''}${itemsOf(e.id).priority ? ' · ⭐ *PRIORITY*' : ''}${waTag(e)}`
+    out += `\n\n*${e.t0}–${e.oe ? 'tamat' : e.t1}*  ${SPE[e.s] || '•'} ${SP[e.s]}${e.no ? ' ' + e.no : ''}${isPrio(e) ? ' · ⭐ *PRIORITY*' : ''}${waTag(e)}`
       + `\n${ti}${e.swk && !/sarawak/i.test(ti) ? ' (JKR Sarawak)' : ''}`
       + `\n📍 ${short(e.v)}`
       + `\n${waCrew(e.id, crew)}`;
@@ -1587,11 +1613,11 @@ $('#list').addEventListener('click', ev => {
   } else if (b.dataset.act === 'assign') openA(id);
   else if (b.dataset.act === 'time') openT(id);
   else if (b.dataset.act === 'none') toggleNoCov(id);
-  else if (b.dataset.act === 'prio') toggleItem(id, 'priority', !itemsOf(id).priority);
+  else if (b.dataset.act === 'prio') { const e = EV.find(x => x.id === id); if (e) setPrio(id, !isPrio(e)); }
 });
 $('#list').addEventListener('change', ev => {
   const i = ev.target.closest('input[data-k]'); if (!i || dbState !== 'ok' || !isAdmin) return;
-  toggleItem(i.closest('.ev').dataset.id, i.dataset.k, i.checked);
+  if (i.dataset.k === 'priority') setPrio(i.closest('.ev').dataset.id, i.checked); else toggleItem(i.closest('.ev').dataset.id, i.dataset.k, i.checked);
 });
 $('#list').addEventListener('input', ev => {
   const t = ev.target.closest('textarea[data-note]'); if (!t || dbState !== 'ok' || !isAdmin) return;
@@ -1878,7 +1904,7 @@ function kItems() {
     if (isUji(e) ? !kal.uji : !kal.prep && e.k === 'prep') return; /* pengujian gelanggang ada togol sendiri */
     const crew = crewOf(e.id); if (c === '-' ? crew.length || noCov(e.id) : c && !crew.includes(c)) return;
     out.push({id: e.id, kind: 'ev', date: dkey(e), a: mins(e.t0), b: Math.max(mins(e.t1), mins(e.t0) + 30), t: e.t0, t1: e.oe ? 'tamat' : e.t1, s: e.s, lane: e.s,
-      title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, ov: ovOf(e) ? (ovDl(e) ? 'dl' : 'ch') : '', crew, na: noCov(e.id), pb: !!itemsOf(e.id).publisiti, prio: !!itemsOf(e.id).priority, prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
+      title: (e.no ? e.no + ' · ' : '') + dispTi(e), sub: short(e.v), swk: !!e.swk, ov: ovOf(e) ? (ovDl(e) ? 'dl' : 'ch') : '', crew, na: noCov(e.id), pb: !!itemsOf(e.id).publisiti, prio: isPrio(e), prep: e.k === 'prep', fin: e.k === 'final' || e.k === 'majlis'});
   });
   if (kal.arr) ARR.forEach(a => {
     const crew = crewOf(a.id); if (c === '-' ? crew.length || noCov(a.id) : c && !crew.includes(c)) return;
