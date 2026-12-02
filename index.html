@@ -1488,15 +1488,26 @@ function tSuggest() {
 $('#fTr').addEventListener('change', () => { rTouched = true; });
 
 /* ---------- copy summary ---------- */
+/* ringkasan WhatsApp: satu blok bersih bagi setiap slot */
+const SPE = {'bola-sepak': '⚽', 'bola-tampar': '🏐', 'bola-jaring': '🥅', 'badminton': '🏸', 'ping-pong': '🏓', 'dart': '🎯', 'tenpin': '🎳', 'pickleball': '🏓', 'golf': '⛳', 'esport': '🎮', 'majlis': '🎉'};
+const WA_LINE = '────────────────';
+const waTag = x => { const u = ovOf(x); if (!u) return ''; const df = ovDiff(x); return u.r === 'delay' ? ` · ⏰ *DELAY*${df > 0 ? ' +' + durTxt(df) : ''}` : x.o ? ' · ✎ masa ditukar' : ''; };
+const waCrew = (id, names) => noCov(id) ? '🚫 Tiada liputan' : names.length ? '👤 ' + names.join(', ') : '👤 _Belum ada petugas_';
 function summary() {
   const list = visible();
-  let out = 'JADUAL LIPUTAN SURYA 2026', d0 = 0;
+  let out = '*JADUAL LIPUTAN SURYA 2026*\nPasukan Coverage · Media Sosial JKR Sarawak', d0 = 0;
+  if (st.crew && P[st.crew]) out += `\n👤 Tugasan: *${P[st.crew].nama}*`;
+  if (st.sport) out += `\n${SPE[st.sport] || '•'} Sukan: *${SP[st.sport]}*`;
   list.forEach(e => {
-    if (e.d !== d0) { out += `\n\n*${DAYS[e.d].h.toUpperCase()}, ${e.d} DIS 2026*`; d0 = e.d; }
-    const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean);
-    out += `\n${itemsOf(e.id).priority ? '[PRIORITY] ' : ''}${e.t0}–${e.oe ? 'tamat' : e.t1}${ovTag(e)} | ${SP[e.s]}${e.no ? ' ' + e.no : ''}: ${dispTi(e)}${e.swk && !/sarawak/i.test(dispTi(e)) ? ' [JKR Sarawak]' : ''} @ ${short(e.v)}${noCov(e.id) ? ' — TIADA LIPUTAN' : crew.length ? ' — ' + crew.join(', ') : ''}`;
+    if (e.d !== d0) { out += `\n\n📅 *${DAYS[e.d].h.toUpperCase()}, ${e.d} DIS 2026*\n${WA_LINE}`; d0 = e.d; }
+    const crew = crewOf(e.id).map(p => P[p].nama).filter(Boolean), ti = dispTi(e);
+    out += `\n\n*${e.t0}–${e.oe ? 'tamat' : e.t1}*  ${SPE[e.s] || '•'} ${SP[e.s]}${e.no ? ' ' + e.no : ''}${itemsOf(e.id).priority ? ' · ⭐ *PRIORITY*' : ''}${waTag(e)}`
+      + `\n${ti}${e.swk && !/sarawak/i.test(ti) ? ' (JKR Sarawak)' : ''}`
+      + `\n📍 ${short(e.v)}`
+      + `\n${waCrew(e.id, crew)}`;
   });
-  return out + '\n\n' + location.href.split('#')[0];
+  if (!list.length) out += '\n\nTiada slot dalam tapisan ini.';
+  return out + '\n\n🔗 Jadual penuh: ' + location.href.split('#')[0];
 }
 
 /* ---------- events ---------- */
@@ -1702,13 +1713,18 @@ ${pb ? `<p class="publ">✓ <b>Publisiti telah dilaksanakan</b>${pb.by ? ' — o
   $('#aList').innerHTML = out || '<p class="note">Tiada ketibaan.</p>';
 }
 function arrSummary() {
-  let out = '*KETIBAAN PASUKAN SURYA 2026*', d0 = '';
-  aList().forEach(a => {
-    if (a.date !== d0) { const i = adI(a.date); out += `\n\n*${i.h.toUpperCase()}, ${i.d} ${i.b.toUpperCase()} 2026*`; d0 = a.date; }
+  const list = aList();
+  let out = '*KETIBAAN PASUKAN SURYA 2026*\nPasukan Coverage · Media Sosial JKR Sarawak', d0 = '';
+  if (acrew && P[acrew]) out += `\n👤 Tugasan: *${P[acrew].nama}*`;
+  list.forEach(a => {
+    if (a.date !== d0) { const i = adI(a.date); out += `\n\n📅 *${i.h.toUpperCase()}, ${i.d} ${i.b.toUpperCase()} 2026*\n${WA_LINE}`; d0 = a.date; }
     const cr = crewOf(a.id).map(p => P[p].nama).filter(Boolean);
-    out += `\n${a.t}${ovTag(a)} | ${a.k}${a.f ? ' (' + a.f + ')' : ''} – ${a.pax} peserta: ${a.s.map(s => SP[s]).join(', ')}${noCov(a.id) ? ' — TIADA LIPUTAN' : cr.length ? ' — Petugas: ' + cr.join(', ') : ''}${isPubA(a.id) ? ' [Publisiti ✓]' : ''}`;
+    out += `\n\n*${a.t}*  ✈️ ${a.k}${a.f ? ' (' + a.f + ')' : ''}${waTag(a)}`
+      + `\n${a.pax} peserta · ${a.s.map(s => SP[s]).join(', ')}`
+      + `\n${waCrew(a.id, cr)}${isPubA(a.id) ? '\n✅ Sudah publisiti' : ''}`;
   });
-  return out + '\n\nSumber: Master Tracker Accommodation SURYA 2026\n' + location.href.split('#')[0] + '#ketibaan';
+  if (!list.length) out += '\n\nTiada ketibaan dalam tapisan ini.';
+  return out + '\n\nSumber: Master Tracker Accommodation SURYA 2026\n🔗 ' + location.href.split('#')[0] + '#ketibaan';
 }
 $('#aDays').addEventListener('click', ev => {
   const b = ev.target.closest('[data-ad]'); if (!b) return;
