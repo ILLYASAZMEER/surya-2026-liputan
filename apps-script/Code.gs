@@ -17,6 +17,7 @@ const ID_RE = /^[\w-]{1,40}$/;
 const HEADERS = {
   Petugas: ['id', 'nama', 'telefon', 'peranan', 'urutan', 'foto', 'avail', 'unit', 'kamera', 'status'],
   Tugasan: ['slot_id', 'slot', 'petugas_id', 'petugas_nama'],
+  Publisiti: ['id', 'sukan', 'tajuk', 'tarikh', 'masa', 'lokasi_fail', 'pautan_facebook', 'remark', 'oleh', 'dikemas_kini'],
   Status: ['slot_id', 'slot', 'drive', 'drive_oleh', 'drive_masa', 'publisiti', 'publisiti_oleh', 'publisiti_masa', 'nota', 'nota_oleh', 'nota_masa', 'tiada_publisiti', 'tiada_publisiti_oleh', 'tiada_publisiti_masa', 'priority', 'priority_oleh', 'priority_masa', 'ubah', 'ubah_oleh', 'ubah_masa', 'ubah_sebab', 'ubah_nota', 'tiada_liputan', 'tiada_liputan_oleh', 'tiada_liputan_masa', 'bukan_priority', 'bukan_priority_oleh', 'bukan_priority_masa']
 };
 /* ubah tarikh/masa oleh admin di website Coverage — jadual: d=2;t0=08:00;t1=09:30 · ketibaan: date=2026-11-30;t=09:40 */
@@ -110,9 +111,10 @@ function slotData_() {
   });
   return { tugasan: tug, status: st };
 }
-function readAll_(haveRev, havePrev, haveArev, haveJrev, haveFrev) {
-  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV'), jrev = rev_('JREV'), frev = rev_('FREV');
-  const res = { ok: true, rev: rev, prev: prev, arev: arev, jrev: jrev, frev: frev };
+function readAll_(haveRev, havePrev, haveArev, haveJrev, haveFrev, havePbrev) {
+  const rev = rev_('REV'), prev = rev_('PREV'), arev = rev_('AREV'), jrev = rev_('JREV'), frev = rev_('FREV'), pbrev = rev_('PBREV');
+  const res = { ok: true, rev: rev, prev: prev, arev: arev, jrev: jrev, frev: frev, pbrev: pbrev };
+  if (havePbrev != null && havePbrev !== pbrev) { try { res.pub = { list: pubData_() }; } catch (e) { /* jangan ganggu data lain */ } } /* laporan publisiti — klien lama (tanpa pbrev) tidak dihantar */
   if (haveFrev != null && haveFrev !== frev && frev !== '0') res.fix = fixData_();
   if (haveArev !== arev && arev !== '0') res.arr = arrData_();
   if (haveJrev !== null && haveJrev !== jrev && jrev !== '0') res.jad = jadData_(); /* klien lama (tanpa jrev) tidak dihantar jadual */
@@ -177,6 +179,43 @@ function ubah_(b) {
   ensureHeader_('Status');
   upsert_('Status', b.slot, { slot: str_(b.label, 200), ubah: v, ubah_oleh: v ? str_(b.by, 60) : '', ubah_masa: v ? now_() : '', ubah_sebab: v ? why : '', ubah_nota: v ? note : '' });
   bump_('REV');
+  return { ok: true };
+}
+/* ---------------- laporan publisiti (tab Publisiti) ---------------- */
+const PUB_ID = /^pb-[\w-]{1,40}$/;
+function pubSheet_(create) {
+  const ss = ss_();
+  let sh = ss.getSheetByName('Publisiti');
+  if (!sh && create) {
+    const h = HEADERS.Publisiti;
+    sh = ss.insertSheet('Publisiti');
+    sh.getRange('A:J').setNumberFormat('@');
+    sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function pubData_() {
+  if (!pubSheet_(false)) return [];
+  return rows_('Publisiti').map(function (r) {
+    return { id: r.id, s: r.sukan, tajuk: r.tajuk, tarikh: r.tarikh, masa: r.masa, fail: r.lokasi_fail, fb: r.pautan_facebook, remark: r.remark, by: r.oleh, at: r.dikemas_kini };
+  });
+}
+function savePub_(b) {
+  const tajuk = str_(b.tajuk, 200).trim(), fb = str_(b.fb, 500).trim();
+  if (!PUB_ID.test(String(b.id || '')) || !/^[a-z-]{2,30}$/.test(String(b.s || '')) || !tajuk) throw new Error('bad');
+  if (!/^2026-1[12]-(0[1-9]|[12]\d|3[01])$/.test(String(b.tarikh || '')) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.masa || ''))) throw new Error('bad');
+  if (fb && !/^https?:\/\/\S+$/i.test(fb)) throw new Error('bad');
+  pubSheet_(true);
+  upsert_('Publisiti', String(b.id), { sukan: String(b.s), tajuk: tajuk, tarikh: String(b.tarikh), masa: String(b.masa), lokasi_fail: str_(b.fail, 500).trim(), pautan_facebook: fb, remark: str_(b.remark, 1000).trim(), oleh: str_(b.by, 60), dikemas_kini: now_() });
+  bump_('PBREV');
+  return { ok: true };
+}
+function delPub_(b) {
+  if (!PUB_ID.test(String(b.id || '')) || !pubSheet_(false)) throw new Error('bad');
+  const row = findRow_('Publisiti', String(b.id));
+  if (row > 0) sheet_('Publisiti').deleteRow(row);
+  bump_('PBREV');
   return { ok: true };
 }
 function ensureHeader_(name) {
@@ -249,7 +288,7 @@ function relabel_() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.a === 'all') {
-    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''), p.jrev == null ? null : String(p.jrev), p.frev == null ? null : String(p.frev))); }
+    try { return out_(readAll_(String(p.rev || ''), String(p.prev || ''), String(p.arev || ''), p.jrev == null ? null : String(p.jrev), p.frev == null ? null : String(p.frev), p.pbrev == null ? null : String(p.pbrev))); }
     catch (err) { return out_({ ok: false, err: String(err.message || err) }); }
   }
   return out_({ ok: true, app: 'SURYA 2026 Jadual Liputan API' });
@@ -270,6 +309,8 @@ function doPost(e) {
       case 'delPetugas': requirePin_(b.pin); return out_(delPetugas_(b.id));
       case 'assign': requirePin_(b.pin); return out_(assign_(b.slots, b.ids, b.labels));
       case 'ubah': requirePin_(b.pin); return out_(ubah_(b)); /* tukar tarikh/masa slot jadual atau ketibaan */
+      case 'savePub': requirePin_(b.pin); return out_(savePub_(b)); /* laporan publisiti: tambah / edit entri */
+      case 'delPub': requirePin_(b.pin); return out_(delPub_(b)); /* laporan publisiti: padam entri */
       case 'syncArr': return out_(syncArrLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
       case 'syncJad': return out_(syncJadLimited_(b.by)); /* terbuka kepada semua — baca sahaja, had sekali seminit */
       case 'syncFix': return out_(syncFixLimited_(b.by)); /* terbuka kepada semua — baca Fixtures SURYA26, had sekali seminit */
