@@ -218,6 +218,59 @@ function delPub_(b) {
   bump_('PBREV');
   return { ok: true };
 }
+/* ---------------- Tanya AI (Google Gemini) — admin sahaja ----------------
+ * Kunci API: Google AI Studio > Get API key. Simpan dalam Project Settings > Script Properties
+ * sebagai GEMINI_API_KEY. Pilihan: GEMINI_MODEL untuk tukar model. */
+const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-2.5-flash'];
+const AI_SYS = 'Anda pembantu AI untuk Pasukan Coverage (Media Sosial, Unit Komunikasi Korporat JKR Sarawak) bagi SURYA 2026 — Sukan JKR Se-Malaysia di Sarawak, 3–5 Disember 2026. '
+  + 'Jawab dalam Bahasa Melayu yang ringkas, jelas dan mesra. Untuk soalan tentang jadual, perlawanan, ketibaan pasukan, petugas, status liputan dan laporan publisiti, guna HANYA DATA WEBSITE di bawah. '
+  + 'Jika maklumat tiada dalam data, katakan ia tidak dinyatakan dalam website — jangan reka nama, masa atau keputusan. Masa ialah waktu Kuching, format 24 jam. '
+  + 'Bila menyenaraikan beberapa perkara, guna senarai pendek (satu baris setiap item, mula dengan "• "). Boleh guna *tebal* gaya WhatsApp. '
+  + 'Anda juga boleh membantu menulis kapsyen, hebahan atau mesej ringkas jika diminta, berdasarkan data yang ada.';
+function tanya_(b) {
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('GEMINI_API_KEY');
+  if (!key) throw new Error('nokey');
+  const q = str_(b.q, 1000).trim();
+  if (!q) throw new Error('bad');
+  const cache = CacheService.getScriptCache(), slot = 'ai' + Math.floor(Date.now() / 60000), used = Number(cache.get(slot) || 0);
+  if (used >= 15) throw new Error('airate');
+  cache.put(slot, String(used + 1), 120);
+  const contents = [];
+  (Array.isArray(b.h) ? b.h.slice(-8) : []).forEach(function (m) {
+    const t = str_(m && m.t, 4000).trim();
+    if (t) contents.push({ role: m.r === 'a' ? 'model' : 'user', parts: [{ text: t }] });
+  });
+  while (contents.length && contents[0].role !== 'user') contents.shift();
+  contents.push({ role: 'user', parts: [{ text: q }] });
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: AI_SYS + '\n\n=== DATA WEBSITE (dikemas kini semasa soalan dihantar) ===\n' + str_(b.ctx, 150000) }] },
+    contents: contents,
+    generationConfig: { temperature: 0.3 }
+  });
+  const custom = String(props.getProperty('GEMINI_MODEL') || '').trim();
+  const models = (/^[\w.-]{3,60}$/.test(custom) ? [custom] : []).concat(AI_MODELS.filter(function (m) { return m !== custom; }));
+  let last = 'ai';
+  for (let i = 0; i < models.length; i++) {
+    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, payload: body, muteHttpExceptions: true
+    });
+    const code = r.getResponseCode(), txt = r.getContentText();
+    if (code === 200) {
+      let j; try { j = JSON.parse(txt); } catch (e) { last = 'ai'; continue; }
+      const c = j.candidates && j.candidates[0], parts = (c && c.content && c.content.parts) || [];
+      const a = parts.filter(function (p) { return p && typeof p.text === 'string' && !p.thought; }).map(function (p) { return p.text; }).join('').trim();
+      if (a) return { ok: true, a: a.slice(0, 12000), m: models[i] };
+      last = 'aiempty'; continue;
+    }
+    if (code === 400 && /API key|API_KEY/i.test(txt)) throw new Error('aikey');
+    if (code === 401 || code === 403) throw new Error('aikey');
+    if (code === 429) { last = 'aiquota'; continue; }
+    if (code === 404 || code >= 500) { last = code === 404 ? last : 'aibusy'; continue; }
+    last = 'ai';
+  }
+  throw new Error(last);
+}
 function ensureHeader_(name) {
   const sh = sheet_(name), h = HEADERS[name];
   const cur = sh.getRange(1, 1, 1, h.length).getValues()[0].map(String);
@@ -296,6 +349,9 @@ function doGet(e) {
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, err: 'bad_json' }); }
+  if (b && b.a === 'tanya') { /* Tanya AI — tidak pegang lock supaya tick/assign lain tidak tersekat */
+    try { requirePin_(b.pin); return out_(tanya_(b)); } catch (err) { return out_({ ok: false, err: String(err.message || err) }); }
+  }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return out_({ ok: false, err: 'busy' });
   try {
